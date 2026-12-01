@@ -8,7 +8,7 @@ let nostrTracks = [];
 const seenTrackIds = new Set();
 const NOSTR_RELAYS = [
   'wss://offchain.pub',
-  'wss://nostr.mom'
+'wss://relay.ditto.pub'
 ];
 
 if (typeof window.ipodCurrentVolume === 'undefined') {

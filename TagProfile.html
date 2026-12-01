@@ -561,6 +561,10 @@
         window.switchTab = switchTab;
         window.copyNpub = copyNpub;
         window.handleQuickSearch = handleQuickSearch;
+        window.openZapModal = openZapModal;                                 
+        window.sendLike = async (targetId,targetk, targetAuthorPubkey) => { 
+        await sendLike(defaultRelays, targetId,targetk, targetAuthorPubkey);
+        };                                                                  
     </script>
 </body>
 </html>

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Podzone</title>
+<link rel="stylesheet" href="theme_baita.css">      
+<link rel="stylesheet" href="theme_baita_sound.css">
+<style>
+
+  .baita-main-layout {
+    align-items: flex-start !important;
+  }
+
+  .player-column {
+    flex: 0 0 700px !important;
+    width: 700px !important;
+    max-width: 700px !important;
+  }
+
+  .right-dashboard-area {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+  }
+
+  .top-columns-wrapper {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .top-columns-wrapper > * {
+    min-width: 0 !important;
+  }
+
+  /* Input di ricerca unificati */
+  .baita-input-search {
+    background: #050e0a;
+    border: 1px solid var(--baita-card-border, #1f3829);
+    color: var(--baita-text, #e2e8f0);
+    padding: 6px 10px;
+    font-size: 11px;
+    font-family: monospace;
+    border-radius: 6px;
+    outline: none;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease;
+  }
+  .baita-input-search:focus {
+    border-color: var(--baita-accent-green, #10b981);
+  }
+
+  .playlist-bottom-full-panel {
+    background: var(--baita-card-bg, #0b1d13);
+    border: 2px solid var(--baita-card-border, #1f3829);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: monospace;
+    width: 100%;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+    box-sizing: border-box;
+  }
+
+  .playlist-bottom-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--baita-heading, #34d399);
+    border-bottom: 1px solid rgba(31, 56, 41, 0.6);
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .playlist-horizontal-grid {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    width: 100%;
+  }
+  .playlist-horizontal-grid::-webkit-scrollbar {
+    height: 6px;
+  }
+  .playlist-horizontal-grid::-webkit-scrollbar-track {
+    background: #050e0a;
+    border-radius: 3px;
+  }
+  .playlist-horizontal-grid::-webkit-scrollbar-thumb {
+    background: var(--baita-card-border, #1f3829);
+    border-radius: 3px;
+  }
+  .playlist-horizontal-grid::-webkit-scrollbar-thumb:hover {
+    background: var(--baita-accent-green, #10b981);
+  }
+
+  .playlist-horizontal-card {
+    min-width: 250px;
+    max-width: 250px;
+    background: rgba(16, 185, 129, 0.04);
+    border: 1px solid var(--baita-card-border, #1f3829);
+    padding: 10px;
+    border-radius: 8px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+  }
+  .playlist-horizontal-card:hover {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: var(--baita-accent-green, #10b981);
+  }
+
+  .playlist-card-img {
+    width: 55px;
+    height: 55px;
+    background: #050e0a;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--baita-card-border, #1f3829);
+  }
+
+  .playlist-card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+    flex: 1;
+  }
+
+  .playlist-card-title {
+    font-size: 11px;
+    font-weight: bold;
+    color: var(--baita-heading, #34d399);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .playlist-card-meta {
+    font-size: 9px;
+    color: var(--baita-text-muted, #94a3b8);
+  }
+
+  .playlist-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .playlist-play-btn {
+    background: var(--baita-accent-green, #10b981);
+    color: #042f2e;
+    border: none;
+    padding: 3px 6px;
+    font-size: 8px;
+    font-family: monospace;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex: 1;
+    text-align: center;
+  }
+  .playlist-play-btn:hover {
+    background: #059669;
+    color: #fff;
+  }
+
+  .playlist-download-btn {
+    background: #0d1712;
+    color: var(--baita-heading, #34d399);
+    border: 1px solid var(--baita-card-border, #1f3829);
+    padding: 3px 6px;
+    font-size: 8px;
+    font-family: monospace;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex: 1;
+    text-align: center;
+  }
+  .playlist-download-btn:hover {
+    background: #1e3a2b;
+    color: #fff;
+    border-color: var(--baita-accent-green, #10b981);
+  }
+
+  @media (max-width: 1100px) {
+    .baita-main-layout {
+      flex-direction: column !important;
+      align-items: center !important;
+    }
+
+    .player-column {
+      flex: 1 !important;
+      width: 100% !important;
+      max-width: 700px !important;
+    }
+
+    .right-dashboard-area {
+      width: 100% !important;
+      max-width: 700px !important;
+    }
+
+    .top-columns-wrapper {
+      flex-direction: column !important;
+      gap: 12px !important;
+    }
+
+    .nostr-column, 
+    .nostr-tag-column {
+      width: 100% !important;
+      max-width: none !important;
+    }
+
+    .nostr-track-list, 
+    .dynamic-tag-list {
+      max-height: 300px !important; 
+    }
+  }
+
+</style>
+</head>
+<body>
+
+  <div class="baita-main-layout">
+    <div class="player-column">
+      <header style="width: 100%; max-width: 700px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 4px; font-family: monospace;">
+        <div style="font-size: 13px; font-weight: bold; color: var(--baita-heading, #34d399); letter-spacing: 1px; text-transform: uppercase;">🎧 PodZone &bull; Audio & Media Hub</div>
+        <div style="font-size: 9px; background: #0d1712; color: var(--baita-text-muted, #94a3b8); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--baita-card-border, #1f3829);">V.2.0 Retro</div>
+      </header>
+
+      <div class="ipod-container">
+        <div class="ipod-header">
+          <span class="ipod-brand">🎛️ BAITA VLC POD</span>
+          <span id="ipodStatus" class="ipod-status">STANDBY</span>
+        </div>
+          
+        <div class="ipod-screen">
+          <div class="ipod-scanlines"></div>
+          
+          <div class="ipod-info">
+            <div id="ipodTitle" class="ipod-title">No files selected</div>
+            <div id="ipodSubtitle" class="ipod-subtitle">Use commands or open the queue</div>
+          </div>
+
+          <div id="ipodScreenContent" class="ipod-screen-content">
+            <div class="ipod-ready-text"> ▶ VLC READY</div>
+          </div>
+
+          <div class="ipod-progress-area">
+            <div class="ipod-progress-track" id="ipodProgressTrack">
+              <div id="ipodProgressBar" class="ipod-progress-bar"></div>
+            </div>
+            <div class="ipod-time-row">
+              <span id="ipodCurrentTime">00:00</span>
+              <span id="ipodDuration">00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ipod-wheel">        
+          <button onclick="ipodPrevMedia()" class="ipod-btn-prev">⏮</button>                            
+          <button onclick="ipodToggleShuffle()" class="ipod-btn-shuffle">🔀</button>
+          <button onclick="ipodNextMedia()" class="ipod-btn-next">⏭</button>
+          <button onclick="ipodMenuAction()" class="ipod-btn-menu">MENU</button>
+          <button id="ipodCenterBtn" onclick="ipodTogglePlay()" class="ipod-center-btn">PLAY</button>
+        </div>
+
+        <audio id="ipodAudioPlayer" style="display:none;"></audio>
+      </div>
+
+      <aside id="shelf">
+        <div class="shelf-top-bar">
+          <a href="Search_media.html" class="shelf-link-search">🌿 Search media</a>
+          <span class="shelf-title">🎛️ Baita VLC</span>
+          <button onclick="toggleIpodShelf()" class="shelf-close-btn">✕</button>
+        </div>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+        <div id="library" style="display:none;"></div>
+        <div id="books"></div>
+      </aside>
+
+      <footer style="width: 100%; max-width: 700px; display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding: 0 6px; font-family: monospace; font-size: 10px;">
+        <div style="color: var(--baita-text-muted);">&copy; 2026 Baita Project</div>
+        <div style="display: flex; gap: 15px;">
+          <a href="Search_media.html">Media</a>
+          <a href="#" onclick="ipodMenuAction(); return false;">Coda VLC</a>
+          <a href="../Search.html">Search</a>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Area Destra Dashboard -->
+    <div class="right-dashboard-area">
+      
+      <div class="top-columns-wrapper">
+        
+        <aside class="nostr-column">
+          <div class="nostr-header">
+            <span>🟣 Music Tracks (36787)</span>
+            <button onclick="fetchNostrTracks()" class="nostr-refresh-btn">🔄</button>
+          </div>
+          
+          <div id="nostrStatus" class="nostr-status">Connecting to Relays...</div>
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;">
+            <input type="text" id="nostrSearchTitle" class="baita-input-search" placeholder="🔍 Search by title..." oninput="filterNostrTracks()" />
+            <input type="text" id="nostrSearchAuthor" class="baita-input-search" placeholder="🔍 Search by npub or pubkey..." oninput="filterNostrTracks()" />
+          </div>
+
+          <div id="nostrTrackList" class="nostr-track-list"></div>
+        </aside>
+
+        <div class="nostr-tag-column">
+          <div class="nostr-header">
+            <span>🏷️ Filter Music</span>
+          </div>
+          <div class="nostr-status" id="nostrTagStatus">From the first tracks</div>
+         
+          <button data-genre="all" class="genre-filter-btn active-genre" onclick="toggleGenreFilter(null)" style="display:flex; justify-content:space-between; align-items:center; width:100%; box-sizing:border-box;">
+            <span>🌐 Tags</span>
+            <span id="nostrTotalCount" class="tag-count">(0)</span>
+          </button>
+         
+          <div id="dynamicTagList" class="dynamic-tag-list" style="margin-top:8px;">
+            <div class="tag-waiting" style="font-size:11px; color:var(--baita-text-muted);">Waiting for tracks...</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="playlist-bottom-full-panel">
+        <div class="playlist-bottom-header">
+          <span>💿 Playlists & Albums Explorer</span>
+          <input type="text" id="playlistBottomSearch" class="baita-input-search" style="width: 220px;" placeholder="🔍 Cerca playlist o tag -a..." oninput="filterBottomPlaylists()" />
+        </div>
+        <div id="playlistBottomContainer" class="playlist-horizontal-grid">
+          <div class="tag-waiting" style="font-size:11px; color:var(--baita-text-muted); padding:6px;">Caricamento playlist in corso...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="baita_core_media.js"></script>
+  <script src="baita_media.js"></script>        
+  <script src="baita_pod_menu.js"></script>  
+  <script src="baita_pod_sound.js"></script> 
+  <script src="baita_playlist.js"></script>
+
+  <script>
+    let isPlaying = false;
+    let currentTrackIndex = 0;
+    let isShuffle = false;
+  </script>
+</body>
+</html>
