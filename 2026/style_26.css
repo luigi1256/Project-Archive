@@ -121,6 +121,15 @@ h2 {
     line-height: 1.4;
 }
 
+.testo {
+    color: var(--text-color);
+    transition: color 0.2s ease; 
+}
+
+.testo:hover {
+    color: var(--accent-color);
+}
+
 @media (max-width: 600px) {
     body { padding: 10px; }
     header a { font-size: 14px; padding: 6px 8px; }
