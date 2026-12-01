@@ -71,7 +71,6 @@ body {
   transition: all 0.3s ease;
 }
 
-/* Classe di espansione automatica quando c'è uno stream o video attivo */
 .ipod-screen.stream-active {
   max-width: 330px;
   min-height: 260px;
@@ -155,7 +154,6 @@ body {
   color: var(--baita-text-muted);   
 }   
 
-/* Ghiera (Click Wheel) e posizionamento assoluto dei pulsanti */
 .ipod-wheel {   
   position: relative;   
   width: 170px;   
@@ -212,13 +210,13 @@ body {
   background: transparent;   
 }   
 
-/* Posizionamento dei tasti sulla ghiera */
+
 .ipod-btn-menu { top: 12px; letter-spacing: 1px; }   
 .ipod-btn-next { right: 14px; }   
 .ipod-btn-prev { left: 14px; }   
 .ipod-btn-shuffle { bottom: 12px; } 
 
-/* Transizioni di stato */
+
 #ipodProgressBarContainer, 
 .ipod-controls {
   transition: opacity 0.3s ease;
@@ -230,7 +228,7 @@ body {
   pointer-events: none;
 }
 
-/* Stile Modalità Baita Pad (Tablet) per i video */
+
 .ipod-container.baita-pad-mode {
   max-width: 600px !important;
   transition: max-width 0.3s ease;
