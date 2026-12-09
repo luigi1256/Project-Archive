@@ -3,7 +3,7 @@ import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm
 export const INITIAL_RELAYS = [
     'wss://offchain.pub/',
     'wss://nos.lol',
-    'wss://relay.ditto.pub',
+    'wss://nostr.oxtr.dev',
 ];
 
 export const pool = new SimplePool();
