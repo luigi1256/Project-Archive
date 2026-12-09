@@ -32,6 +32,7 @@
                         <a id="mediaProfile" href="#" target="_blank" class="w-full sm:w-auto text-center px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium rounded-lg transition shadow">Open Profile Media</a>
                
                         <a id="TagProfile" href="#" target="_blank" class="w-full sm:w-auto text-center px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium rounded-lg transition shadow">Open Tag Profile</a>
+                        <a id="MutualProfile" href="#" target="_blank" class="w-full sm:w-auto text-center px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium rounded-lg transition shadow">Open Mutual Profile</a>
                     </div>
                 </div>
                                                                 
@@ -216,6 +217,7 @@
                 document.getElementById('suggestProfile').href = `suggest_follow.html?npub=${npub}`;
                 document.getElementById('mediaProfile').href = `shashin_profile.html?npub=${npub}`;
                 document.getElementById('TagProfile').href = `TagProfile.html?npub=${npub}`;
+                document.getElementById('MutualProfile').href = `mutuals/index.html?npub=${npub}`;
                 document.getElementById('loading').classList.add('hidden');
                 document.getElementById('profileContainer').classList.remove('hidden');
 

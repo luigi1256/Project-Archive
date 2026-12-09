@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GM Morning Notes & Comments Hub</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
+
+    <header class="max-w-5xl mx-auto pt-12 pb-6 px-4 flex justify-between items-center">
+        <h1 class="text-2xl font-bold text-purple-400">☀️ GM Morning Notes &amp; Comments</h1>
+        <a href="resource_hub.html" class="px-4 py-2 bg-gray-700 rounded-lg text-sm font-medium hover:bg-gray-600 transition">← Back to resource</a>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 pb-24 space-y-6">
+        
+        <div id="startContainer" class="bg-gray-800 border border-gray-700 rounded-2xl p-8 text-center shadow-xl space-y-4">
+            <h2 id="welcomeName" class="text-xl font-bold text-white">Ready to open your Morning GM Stream</h2>
+            <p class="text-sm text-gray-400 max-w-md mx-auto">Scans mutuals, loads the past 8 hours of notes, status updates (30315), reposts (6), reactions (7), and threaded comments (1111).</p>
+            <div>
+                <button id="startBtn" class="px-6 py-3 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded-xl transition shadow-lg cursor-pointer">
+                    ☕ Open Morning GM Board
+                </button>
+            </div>
+        </div>
+
+       
+        <div id="loading" class="hidden text-center text-gray-400 text-lg py-12 space-y-2">
+            <p id="loadingStatus" class="font-medium text-purple-300">Brewing your morning stream...</p>
+            <p class="text-xs text-gray-500">Fetching mutual outboxes, status (30315), comments (1111), and notes (1, 6, 7)...</p>
+        </div>
+
+        
+        <div id="socialContainer" class="hidden space-y-6">
+            
+            
+            <div class="bg-gray-800 border border-gray-700 rounded-2xl p-6 shadow-xl flex items-center justify-between flex-wrap gap-4">
+                <div>
+                    <h2 id="targetName" class="text-xl font-bold text-white">Analysing: ...</h2>
+                    <p id="targetStatus" class="text-sm text-purple-400 mt-1">Morning GM Board Active (8h Window)</p>
+                </div>
+                <div class="flex items-center space-x-6 text-sm">
+                    <div class="bg-gray-700/50 px-4 py-2 rounded-xl text-center">
+                        <span id="activeFollowsCount" class="block text-lg font-bold text-purple-300">0</span>
+                        <span class="text-[10px] text-gray-400 uppercase tracking-wider">Active 1st-deg</span>
+                    </div>
+                    <div class="bg-gray-700/50 px-4 py-2 rounded-xl text-center">
+                        <span id="mutualCount" class="block text-lg font-bold text-amber-400">0</span>
+                        <span class="text-[10px] text-gray-400 uppercase tracking-wider">Mutual Friends</span>
+                    </div>
+                </div>
+                <a id="backProfile" href="#" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-sm font-semibold rounded-lg transition">View Profile</a>
+            </div>
+
+            
+            <div class="flex border-b border-gray-700 space-x-6 overflow-x-auto">
+                <button id="tabFeedBtn" class="pb-3 text-sm font-bold text-purple-400 border-b-2 border-purple-400 transition cursor-pointer whitespace-nowrap">
+                    ☕ GM Morning Feed &amp; Statuses
+                </button>
+                <button id="tabCommentsBtn" class="pb-3 text-sm font-medium text-gray-400 hover:text-gray-200 border-b-2 border-transparent transition cursor-pointer whitespace-nowrap">
+                    💬 Thread Comments (1111) (<span id="tabCommentsBadge">0</span>)
+                </button>
+                <button id="tabBlocksBtn" class="pb-3 text-sm font-medium text-gray-400 hover:text-gray-200 border-b-2 border-transparent transition cursor-pointer whitespace-nowrap">
+                    📊 Follow Blocks &amp; Outboxes
+                </button>
+            </div>
+
+            
+            <div id="contentFeed" class="space-y-6">
+                <div class="bg-gray-800 border border-gray-700 rounded-2xl p-4 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider">Mutuals Status &amp; Personal Boards (NIP-38)</h3>
+                        <span class="text-[10px] text-purple-400">Tap to filter board</span>
+                    </div>
+                    <div id="horizontalStatusesList" class="flex space-x-4 overflow-x-auto pb-2 scrollbar-thin">
+                        <p class="text-xs text-gray-500 italic py-2">Loading statuses...</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 border border-gray-700 rounded-2xl p-4 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">GM Stream (Notes, Reposts &amp; Reactions - Past 8h)</h3>
+                        <p class="text-xs text-gray-400">Notes and Status updates from mutuals.</p>
+                    </div>
+                    <button id="refreshFeedBtn" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-xs font-semibold rounded-xl text-white transition cursor-pointer">Refresh Stream</button>
+                </div>
+
+                <div id="feedPostsList" class="space-y-4">
+                    <p class="text-xs text-gray-500 italic p-4 text-center">Loading mutual stream...</p>
+                </div>
+            </div>
+
+            
+            <div id="contentComments" class="hidden space-y-4">
+                <div class="bg-gray-800 border border-gray-700 rounded-2xl p-4 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Thread Discussions (Kind 1111)</h3>
+                        <p class="text-xs text-gray-400">Grouped by root thread, including replies from root authors to your mutuals.</p>
+                    </div>
+                    <button id="refreshCommentsBtn" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-xs font-semibold rounded-xl text-white transition cursor-pointer">Refresh Comments</button>
+                </div>
+                <div id="commentsPostsList" class="space-y-4">
+                    <p class="text-xs text-gray-500 italic p-4 text-center">Loading threaded comments...</p>
+                </div>
+            </div>
+   
+<div id="contentBlocks" class="hidden space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
+        <div class="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-4 md:col-span-2">
+            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                <span class="font-bold text-purple-400 text-sm">🌐 Relay Management &amp; Connections</span>
+                <span id="relayCount" class="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">0 active</span>
+            </div>
+
+            <div class="flex gap-2">
+                <input type="text" id="newRelayInput" placeholder="wss://relay.example.com" 
+                    class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500 font-mono">
+                <button id="addRelayBtn" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-xs font-semibold rounded-xl text-white transition cursor-pointer">
+                    Add Relay
+                </button>
+            </div>
+
+   
+            <div id="relaysList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                
+            </div>
+        </div>
+
+        <div class="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-3">
+            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                <span class="font-bold text-red-400 text-sm">🔥 Mega Hubs (&gt; 1000 follows)</span>
+                <span id="countGt1000" class="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">0</span>
+            </div>
+            <div id="listGt1000" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-3">
+            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                <span class="font-bold text-amber-400 text-sm">⚡ Large Hubs (500 - 1000)</span>
+                <span id="count500to1000" class="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">0</span>
+            </div>
+            <div id="list500to1000" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-3">
+            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                <span class="font-bold text-emerald-400 text-sm">🌱 Normal / Mutual Pool (&lt; 500)</span>
+                <span id="countLt500" class="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">0</span>
+            </div>
+            <div id="listLt500" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+        
+        <div class="bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-3">
+            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                <span class="font-bold text-gray-400 text-sm">❓ Not Found / Empty Lists</span>
+                <span id="countNotFound" class="text-xs bg-gray-700 px-2 py-0.5 rounded-full text-gray-300">0</span>
+            </div>
+            <div id="listNotFound" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+
+    </div>
+</div>
+            
+            <div class="flex justify-end space-x-3 pt-2">
+                <button id="exportJsonBtn" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-xs font-semibold rounded-xl transition text-white cursor-pointer">Export Active Graph JSON</button>
+                <button id="exportHexBtn" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-xs font-semibold rounded-xl transition text-gray-200 cursor-pointer">Export 2nd-Deg Hex List</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="widgetOverlay" class="hidden fixed inset-0 bg-black/70 z-40 backdrop-blur-sm"></div>
+    <div id="jsonViewerWidget" class="hidden fixed inset-4 md:inset-16 bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden max-w-4xl mx-auto">
+        <div class="px-6 py-4 bg-gray-800 border-b border-gray-700 flex justify-between items-center">
+            <h3 id="widgetTitle" class="text-sm font-bold text-purple-300">Struttura JSON</h3>
+            <button onclick="closeJsonWidget()" class="text-gray-400 hover:text-white px-2 py-1 text-sm font-semibold rounded-lg bg-gray-700/50 hover:bg-gray-700 transition cursor-pointer">✕ Chiudi</button>
+        </div>
+        <div class="p-4 flex-1 overflow-auto bg-gray-950 font-mono text-xs text-emerald-400">
+            <pre id="widgetJsonContent" class="whitespace-pre-wrap"></pre>
+        </div>
+    </div>
+
+    <script src="../cache.js"></script>
+    <script type="module" src="config.js"></script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
