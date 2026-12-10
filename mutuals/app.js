@@ -14,6 +14,12 @@ import {
     normalizeRelayUrl
 } from './config.js';
 
+import {
+    saveFollowList,
+    getFollowList,
+    getFollowListMeta
+} from '../wot.js';
+
 import { nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
 
 function getLatestEventByAuthor(events) {
@@ -108,9 +114,12 @@ export async function runSocialAnalysis() {
         state.directFollowingSet.add(state.targetPubkey);
         const latestTargetContact = getLatestEventByAuthor(userContactEvents).get(state.targetPubkey);
         if (latestTargetContact) {
+            saveFollowList(state.targetPubkey, latestTargetContact);
             latestTargetContact.tags.forEach(tag => {
                 if (tag[0] === 'p' && tag[1]) state.directFollowingSet.add(tag[1].toLowerCase());
             });
+        } else {
+            getFollowList(state.targetPubkey).forEach(pk => state.directFollowingSet.add(pk));
         }
 
         const firstDegreeList = Array.from(state.directFollowingSet).filter(pk => pk !== state.targetPubkey);
@@ -138,11 +147,21 @@ export async function runSocialAnalysis() {
         const latestFollows = getLatestEventByAuthor(secondDegreeEvents);
         const followListsByAuthor = new Map();
         latestFollows.forEach((ev, pk) => {
+            saveFollowList(pk, ev);
             const follows = new Set();
             ev.tags.forEach(t => {
                 if (t[0] === 'p' && t[1]) follows.add(t[1].toLowerCase());
             });
             followListsByAuthor.set(pk, follows);
+        });
+
+        firstDegreeList.forEach(pk => {
+            if (!followListsByAuthor.has(pk)) {
+                const cachedFollows = getFollowList(pk);
+                if (cachedFollows.length > 0) {
+                    followListsByAuthor.set(pk, new Set(cachedFollows));
+                }
+            }
         });
 
         const latestRelays = getLatestEventByAuthor(relayListEvents);
@@ -169,6 +188,7 @@ export async function runSocialAnalysis() {
         firstDegreeList.forEach(pk => {
             const prof = profilesMap.get(pk) || {};
             const followSet = followListsByAuthor.get(pk) || new Set();
+            const meta = getFollowListMeta(pk);
             const size = followSet.size;
 
             let category = 'notfound';
@@ -186,6 +206,8 @@ export async function runSocialAnalysis() {
                 picture: getAvatarUrl(prof.picture, pk),
                 followList: followSet,
                 size,
+                totalSize: meta?.totalCount ?? size,
+                truncated: Boolean(meta?.truncated),
                 category,
                 followsTarget: followSet.has(state.targetPubkey),
                 excluded: false,
@@ -499,9 +521,9 @@ export function renderHorizontalStatuses() {
     });
 }
 
-// ==========================================                                                                                                                                                                                                             
-// 5. THREAD COMMENTS AGGREGATOR (KIND 1111)                                                                                                                                                                                                              
-// ==========================================                                                                                                                                                                                                             
+// ==========================================
+// 5. THREAD COMMENTS AGGREGATOR (KIND 1111)
+// ==========================================
 
 export async function loadCommentsData() {
     if (!Array.isArray(state.mutualPubkeys) || state.mutualPubkeys.length === 0) return;
@@ -529,7 +551,6 @@ export async function loadCommentsData() {
             }
         });
 
-        // Filtra subito gli eventi rilevanti così il badge corrisponde ai commenti mostrati
         const relevantComments = Array.from(uniqueEventsMap.values())
             .filter(ev => {
                 const authorPk = ev.pubkey?.toLowerCase();
@@ -721,10 +742,10 @@ export async function loadCommentsData() {
     }
 }
 
-// ==========================================                                                                                                                                                                                                             
-// 6. METRICHE, BLOCCHI FOLLOW & EXPORT                                                                                                                                                                                                                   
-// ==========================================                                                                                                                                                                                                             
-                                                                                                                                                                                                                                                          
+// ==========================================
+// 6. METRICHE, BLOCCHI FOLLOW & EXPORT
+// ==========================================
+
 export function recalculateMetrics() {
     let activeCount = 0;
     let mutualCount = 0;
@@ -777,7 +798,7 @@ export function renderCategorizedLists() {
 
         bucket.items.forEach(item => {
             const row = document.createElement('div');
-            row.className = `flex items-center justify-between p-2 rounded-xl border transition ${item.excluded ? 'bg-gray-900/40 border-gray-800 opacity-50' : 'bg-gray-900/80 border-gray-700'}`;
+            row.className = `flex items-center justify-between p-2 rounded-xl border transition ${item.excluded ? 'bg-gray-900/40 border-gray-800 opacity-50' : 'bg-gray-900/70 border-gray-700/70'}`;
 
             const extraBadge = item.followsTarget
                 ? `<span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded ml-1">Mutual</span>`
@@ -794,7 +815,7 @@ export function renderCategorizedLists() {
                         <span class="text-[10px] text-purple-300">${item.size} follows</span>
                     </div>
                 </div>
-                <button data-pk="${escapeHtml(item.pubkey)}" class="toggle-exclude-btn px-2.5 py-1 text-[10px] font-semibold rounded-lg transition cursor-pointer ${item.excluded ? 'bg-purple-900 text-purple-200' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}">
+                <button data-pk="${escapeHtml(item.pubkey)}" class="toggle-exclude-btn px-2.5 py-1 text-[10px] font-semibold rounded-lg transition cursor-pointer ${item.excluded ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-300 border border-gray-600 hover:bg-gray-700'}">
                     ${item.excluded ? 'Include' : 'Exclude'}
                 </button>
             `;
@@ -827,12 +848,12 @@ export function downloadFile(content, filename, contentType) {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 100);
-}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
-                                                                                                                                                                                                                                                          
-// ==========================================                                                                                                                                                                                                             
-// 7. EVENT LISTENERS & GESTIONE RELAY                                                                                                                                                                                                                    
-// ==========================================                                                                                                                                                                                                             
-                                                                                                                                                                                                                                                          
+}
+
+// ==========================================
+// 7. EVENT LISTENERS & GESTIONE RELAY
+// ==========================================
+
 const tabs = {
     feed: { btn: 'tabFeedBtn', content: 'contentFeed' },
     comments: { btn: 'tabCommentsBtn', content: 'contentComments' },
@@ -870,7 +891,6 @@ Object.keys(tabs).forEach(tabKey => {
     }
 });
 
-// Attiva il tab 'feed' di default all'avvio
 activateTab('feed');
 
 document.getElementById('widgetOverlay')?.addEventListener('click', (e) => {
@@ -928,14 +948,70 @@ document.getElementById('exportHexBtn')?.addEventListener('click', () => {
 });
 
 initParams();
-document.getElementById('startBtn')?.addEventListener('click', runSocialAnalysis);                                                                                                                                                                                                                                                          
+document.getElementById('startBtn')?.addEventListener('click', runSocialAnalysis);
 
+// ==========================================
+// GESTIONE DINAMICA RELAY (AGGIUNTA/RIMOZIONE)
+// ==========================================
 
-// ==========================================                                                                                                                                                                                                             
-// GESTIONE DINAMICA RELAY (AGGIUNTA/RIMOZIONE)                                                                                                                                                                                                           
-// ==========================================                                                                                                                                                                                                             
-                                                                                                                                                                                                                                                          
+const relayStatusMap = new Map();
+
+function checkRelayReachable(relayUrl, timeoutMs = 4000) {
+    return new Promise((resolve) => {
+        let settled = false;
+        let ws = null;
+
+        const finish = (reachable) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try {
+                if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+                    ws.close(1000, 'Probe done');
+                }
+            } catch (_) {}
+            resolve(reachable);
+        };
+
+        const timer = setTimeout(() => finish(false), timeoutMs);
+
+        try {
+            ws = new WebSocket(relayUrl);
+            ws.onopen = () => finish(true);
+            ws.onerror = () => finish(false);
+            ws.onclose = () => finish(false);
+        } catch (_) {
+            finish(false);
+        }
+    });
+}
+
+async function verifyAllRelays(timeoutMs = 4000) {
+    const relays = Array.isArray(state.queryRelays) ? state.queryRelays : [];
+    if (relays.length === 0) return;
+
+    relays.forEach((r) => {
+        if (!relayStatusMap.has(r)) relayStatusMap.set(r, 'checking');
+    });
+    renderRelaysList();
+
+    await Promise.all(
+        relays.map(async (relayUrl) => {
+            relayStatusMap.set(relayUrl, 'checking');
+            const ok = await checkRelayReachable(relayUrl, timeoutMs);
+            relayStatusMap.set(relayUrl, ok ? 'online' : 'offline');
+        })
+    );
+
+    renderRelaysList();
+}
+
 export function initRelayManagement() {
+    const base = INITIAL_RELAYS.map(r =>
+        typeof normalizeRelayUrl === 'function' ? normalizeRelayUrl(r) : r
+    );
+    state.queryRelays = Array.from(new Set([...base, ...(state.queryRelays || [])]));
+
     const savedRelays = localStorage.getItem('wot_custom_relays');
     if (savedRelays) {
         try {
@@ -945,9 +1021,6 @@ export function initRelayManagement() {
                     .map(r => (typeof normalizeRelayUrl === 'function' ? normalizeRelayUrl(String(r).trim()) : String(r).trim()))
                     .filter(r => r && r.startsWith('wss://'));
 
-                const base = INITIAL_RELAYS.map(r =>
-                    typeof normalizeRelayUrl === 'function' ? normalizeRelayUrl(r) : r
-                );
                 state.queryRelays = Array.from(new Set([...base, ...normalizedSaved]));
             }
         } catch (e) {
@@ -956,12 +1029,18 @@ export function initRelayManagement() {
     }
 
     renderRelaysList();
+    verifyAllRelays(4000);
 
     const addBtn = document.getElementById('addRelayBtn');
     const inputEl = document.getElementById('newRelayInput');
 
     if (addBtn && inputEl) {
-        addBtn.addEventListener('click', () => {
+        let isChecking = false;
+        const originalBtnText = addBtn.textContent;
+
+        addBtn.addEventListener('click', async () => {
+            if (isChecking) return;
+
             const rawVal = inputEl.value.trim();
             if (!rawVal) return;
 
@@ -995,6 +1074,26 @@ export function initRelayManagement() {
                 return;
             }
 
+            isChecking = true;
+            addBtn.disabled = true;
+            inputEl.disabled = true;
+            addBtn.textContent = 'Checking...';
+            relayStatusMap.set(normalizedVal, 'checking');
+
+            const reachable = await checkRelayReachable(normalizedVal, 4000);
+
+            isChecking = false;
+            addBtn.disabled = false;
+            inputEl.disabled = false;
+            addBtn.textContent = originalBtnText;
+
+            if (!reachable) {
+                relayStatusMap.delete(normalizedVal);
+                alert("Relay non raggiungibile o in timeout (wss://). Non è stato aggiunto.");
+                return;
+            }
+
+            relayStatusMap.set(normalizedVal, 'online');
             state.queryRelays.push(normalizedVal);
             saveCustomRelays();
             inputEl.value = '';
@@ -1024,18 +1123,30 @@ export function renderRelaysList() {
     ));
     state.queryRelays = uniqueRelays;
 
-    countEl.textContent = `${state.queryRelays.length} active`;
+    const onlineCount = state.queryRelays.filter(r => relayStatusMap.get(r) === 'online').length;
+    countEl.textContent = `${onlineCount}/${state.queryRelays.length} online`;
 
     listEl.innerHTML = state.queryRelays.map((cleanRelay) => {
         const isDefault = normalizedDefaults.includes(cleanRelay);
+        const status = relayStatusMap.get(cleanRelay) || 'checking';
+
+        let dotClass = 'bg-amber-400 animate-pulse';
+        let statusTitle = 'Checking...';
+        if (status === 'online') {
+            dotClass = 'bg-emerald-400';
+            statusTitle = 'Reachable';
+        } else if (status === 'offline') {
+            dotClass = 'bg-red-500';
+            statusTitle = 'Unreachable / Timeout';
+        }
 
         return `
             <div class="flex items-center justify-between bg-gray-900/60 px-3 py-2 rounded-xl border border-gray-700/50 text-xs">
                 <span class="text-gray-300 truncate font-mono" title="${escapeHtml(cleanRelay)}">${escapeHtml(cleanRelay)}</span>
                 <div class="flex items-center space-x-2 shrink-0">
-                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400" title="Active"></span>
+                    <span class="inline-block w-2 h-2 rounded-full ${dotClass}" title="${statusTitle}"></span>
                     ${!isDefault ? `
-                        <button type="button" data-relay="${escapeHtml(cleanRelay)}" class="remove-relay-btn text-red-400 hover:text-red-300 font-semibold px-2 py-1 rounded bg-red-950/40 cursor-pointer">
+                        <button type="button" data-relay="${escapeHtml(cleanRelay)}" class="remove-relay-btn text-red-400 hover:text-red-300 font-semibold px-2 py-0.5 rounded transition cursor-pointer">
                             Remove
                         </button>
                     ` : `
@@ -1066,6 +1177,7 @@ window.removeCustomRelay = function(relayOrIndex) {
     if (!targetRelay || normalizedDefaults.includes(targetRelay)) return;
 
     state.queryRelays = state.queryRelays.filter(r => r !== targetRelay);
+    relayStatusMap.delete(targetRelay);
     saveCustomRelays();
     renderRelaysList();
 };
@@ -1082,4 +1194,4 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initRelayManagement);
 } else {
     initRelayManagement();
-}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+}
