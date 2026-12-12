@@ -599,3 +599,23 @@ body {
   font-size: 12px;
   color: var(--baita-accent-green, #10b981);
 }
+
+.nostr-track-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  min-height: 56px;
+}
+
+.nostr-track-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.nostr-track-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}

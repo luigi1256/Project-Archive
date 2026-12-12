@@ -350,7 +350,6 @@ function renderIpodPlaylist(filterType = null) {
   });
 }
 
-
 // ==========================================
 // 3. INTEGRAZIONE NOSTR (KIND 36787) - AGGIORNATA
 // ==========================================
@@ -359,29 +358,30 @@ async function fetchNostrTracks() {
   const statusEl = document.getElementById('nostrStatus');
   const trackListEl = document.getElementById('nostrTrackList');
   const authorInput = document.getElementById('nostrSearchAuthor');
-  
+
   if (statusEl) statusEl.innerText = "Connection to Relays in progress...";
   if (trackListEl) trackListEl.innerHTML = "";
-  let filter = { kinds: [36787], limit: 20 };
-  if (authorInput && authorInput.value.trim() !== "") {
-    let authorVal = authorInput.value.trim();
-    let pubkeyHex = authorVal;
 
-    if (/^[0-9a-fA-F]{64}$/.test(pubkeyHex)) {
+  let filter = { kinds: [36787], limit: 20 };
+
+  if (authorInput && authorInput.value.trim() !== "") {
+    const authorVal = authorInput.value.trim();
+    if (/^[0-9a-fA-F]{64}$/.test(authorVal)) {
       if (statusEl) statusEl.innerText = "Search by author (36787)...";
-      fetchNostrTracksByAuthor(pubkeyHex);
-      return; 
+      fetchNostrTracksByAuthor(authorVal);
+      return;
+    } else {
+      authorInput.value = "";
     }
-    else {authorInput.value=""}
   }
 
   const socket = new WebSocket(NOSTR_RELAYS[0]);
 
   socket.onopen = () => {
-    if (statusEl && !filter.authors) statusEl.innerText = "Track Search Event 36787...";
+    if (statusEl) statusEl.innerText = "Track Search Event 36787...";
     const req = JSON.stringify([
-      "REQ", 
-      "baita_music_sub", 
+      "REQ",
+      "baita_music_sub",
       filter
     ]);
     socket.send(req);
@@ -390,13 +390,13 @@ async function fetchNostrTracks() {
   socket.onmessage = (event) => {
     const data = JSON.parse(event.data);
     if (data[0] === "EVENT" && data[2]) {
-      const nostrEvent = data[2];                                   
+      const nostrEvent = data[2];
       const dTagEntry = nostrEvent.tags.find(t => t[0] === 'd');
-      if (!dTagEntry || !dTagEntry[1]) return;               
-      const dTagValue = dTagEntry[1];                        
-      
-      if (!seenTrackIds.has(dTagValue)) {                    
-        seenTrackIds.add(dTagValue);                           
+      if (!dTagEntry || !dTagEntry[1]) return;
+      const dTagValue = dTagEntry[1];
+
+      if (!seenTrackIds.has(dTagValue)) {
+        seenTrackIds.add(dTagValue);
         parseAndAddNostrTrack(nostrEvent);
         renderDynamicTagSidebar();
       }
@@ -406,7 +406,7 @@ async function fetchNostrTracks() {
       socket.close();
     }
   };
-  
+
   socket.onerror = () => {
     if (statusEl) statusEl.innerText = "Connection error";
   };
@@ -426,8 +426,8 @@ function parseAndAddNostrTrack(event) {
 
   const titleTag = tags.find(t => t[0] === 'title');
   const artistTag = tags.find(t => t[0] === 'artist' || t[0] === 'author');
-  const imageTag = tags.find(t => t[0] === 'image' || t[0] === 'picture' || t[0] === 'cover'); 
-  const genreTags = tags.filter(t => t[0] === 't' || t[0] === 'genre').map(t => t[1].toLowerCase());
+  const imageTag = tags.find(t => t[0] === 'image' || t[0] === 'picture' || t[0] === 'cover');
+  const genreTags = tags.filter(t => t[0] === 't' || t[0] === 'genre').map(t => t[1].toLowerCase().trim());
 
   let urls = [];
   if (mediaTag && mediaTag[1]) urls.push(mediaTag[1]);
@@ -444,12 +444,12 @@ function parseAndAddNostrTrack(event) {
 
   const track = {
     id: event.id,
-    pubkey: event.pubkey, 
+    pubkey: event.pubkey,
     title: cleanText(titleTag ? titleTag[1] : "", "Track Music"),
     artist: cleanText(artistTag ? artistTag[1] : "", "Anon Artist"),
     cover: imageTag ? imageTag[1] : "",
-    url: urls[0],        
-    fallbacks: urls.slice(1), 
+    url: urls[0],
+    fallbacks: urls.slice(1),
     type: 'audio',
     genres: genreTags
   };
@@ -470,10 +470,25 @@ function parseAndAddNostrTrack(event) {
     });
   }
 
-  renderNostrTracksList(); 
+  renderNostrTracksList();
   renderIpodPlaylist();
 }
 
+function removeNostrTrack(trackUrl) {
+  nostrTracks = nostrTracks.filter(t => t.url !== trackUrl);
+
+  const queueIdx = ipodPlaylistQueue.findIndex(item => item.url === trackUrl);
+  if (queueIdx !== -1) {
+    ipodPlaylistQueue.splice(queueIdx, 1);
+    if (ipodIndex >= ipodPlaylistQueue.length) {
+      ipodIndex = Math.max(0, ipodPlaylistQueue.length - 1);
+    }
+  }
+
+  renderNostrTracksList();
+  renderDynamicTagSidebar();
+  renderIpodPlaylist();
+}
 
 function renderNostrTracksList() {
   const trackListEl = document.getElementById('nostrTrackList');
@@ -481,15 +496,15 @@ function renderNostrTracksList() {
   trackListEl.innerHTML = "";
 
   const titleQuery = document.getElementById('nostrSearchTitle')?.value.toLowerCase().trim() || "";
-  let authorRaw = document.getElementById('nostrSearchAuthor')?.value.trim() || "";
-  const authorQuery =  authorRaw.toLowerCase();
+  const authorQuery = document.getElementById('nostrSearchAuthor')?.value.toLowerCase().trim() || "";
 
   nostrTracks.forEach((track) => {
     const titleMatch = track.title.toLowerCase().includes(titleQuery);
-    const authorMatch = track.artist.toLowerCase().includes(authorQuery) || 
-                        track.pubkey.toLowerCase().includes(authorQuery);
-    
-    if (!titleMatch || !authorMatch) return; 
+    const authorMatch =
+      (track.artist && track.artist.toLowerCase().includes(authorQuery)) ||
+      (track.pubkey && track.pubkey.toLowerCase().includes(authorQuery));
+
+    if (!titleMatch || !authorMatch) return;
 
     const card = document.createElement('div');
     card.className = 'nostr-track-card';
@@ -497,7 +512,7 @@ function renderNostrTracksList() {
     if (window.currentPlayingUrl === track.url) {
       card.classList.add('is-playing');
     }
-    
+
     card.onclick = () => {
       let queueIndex = ipodPlaylistQueue.findIndex(item => item.url === track.url);
       if (queueIndex !== -1) {
@@ -522,27 +537,44 @@ function renderNostrTracksList() {
       <div class="nostr-track-artist">${escapeHtml(track.artist)}</div>
     `;
 
-    const filterBtn = document.createElement('button');
-    filterBtn.className = 'nostr-filter-author-btn';
-    filterBtn.title = "Filtra per questo autore";
-    filterBtn.innerText = "👤";
-    filterBtn.onclick = (e) => {
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'nostr-track-actions';
+
+    const authorBtn = document.createElement('button');
+    authorBtn.type = 'button';
+    authorBtn.className = 'nostr-filter-author-btn';
+    authorBtn.title = "Filter by author";
+    authorBtn.innerText = "👤";
+    authorBtn.onclick = (e) => {
       e.stopPropagation();
       const authorInput = document.getElementById('nostrSearchAuthor');
-      if (authorInput) {
-        authorInput.value = track.pubkey; 
-        filterNostrTracks(); 
+      if (authorInput && track.pubkey) {
+        authorInput.value = track.pubkey;
+        filterNostrTracks();
       }
+    };
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'nostr-remove-track-btn';
+    removeBtn.title = "Remove track";
+    removeBtn.innerText = "✕";
+    removeBtn.onclick = (e) => {
+      e.stopPropagation();
+      removeNostrTrack(track.url);
     };
 
     const playIcon = document.createElement('div');
     playIcon.className = 'nostr-play-icon';
     playIcon.innerText = '▶';
 
+    actionsDiv.appendChild(authorBtn);
+    actionsDiv.appendChild(removeBtn);
+    actionsDiv.appendChild(playIcon);
+
     card.appendChild(img);
     card.appendChild(meta);
-    card.appendChild(filterBtn);
-    card.appendChild(playIcon);
+    card.appendChild(actionsDiv);
 
     trackListEl.appendChild(card);
   });
@@ -555,7 +587,7 @@ function filterNostrTracks() {
 window.currentPlayingUrl = null;
 
 function playNostrTrack(track) {
-  window.currentPlayingUrl = track.url;  
+  window.currentPlayingUrl = track.url;
   document.querySelectorAll('.nostr-track-card').forEach(card => {
     if (card.dataset.url === track.url) {
       card.classList.add('is-playing');
@@ -569,7 +601,7 @@ function playNostrTrack(track) {
 
 function updateActiveTrackUI(playingUrl) {
   window.currentPlayingUrl = playingUrl;
-  
+
   document.querySelectorAll('.nostr-track-card').forEach(card => {
     if (card.dataset.url === playingUrl) {
       card.classList.add('is-playing');
@@ -587,16 +619,15 @@ function updateActiveTrackUI(playingUrl) {
   });
 }
 
-
 async function fetchNostrTracksByAuthor(pubkeyHex) {
   const statusEl = document.getElementById('nostrStatus');
   if (statusEl) statusEl.innerText = `Search by author: ${pubkeyHex.slice(0, 8)}...`;
-  const trackListEl = document.getElementById('nostrTrackList');
   const socket = new WebSocket(NOSTR_RELAYS[1]);
+
   socket.onopen = () => {
     const req = JSON.stringify([
-      "REQ", 
-      "baita_author_sub", 
+      "REQ",
+      "baita_author_sub",
       { kinds: [36787], authors: [pubkeyHex], limit: 20 }
     ]);
     socket.send(req);
@@ -607,11 +638,11 @@ async function fetchNostrTracksByAuthor(pubkeyHex) {
     if (data[0] === "EVENT" && data[2]) {
       const eventObj = data[2];
       const dTagEntry = eventObj.tags.find(t => t[0] === 'd');
-      if (!dTagEntry || !dTagEntry[1]) return; 
+      if (!dTagEntry || !dTagEntry[1]) return;
       const dTagValue = dTagEntry[1];
-      
+
       if (!seenTrackIds.has(dTagValue)) {
-        seenTrackIds.add(dTagValue); 
+        seenTrackIds.add(dTagValue);
         parseAndAddNostrTrack(eventObj);
         renderDynamicTagSidebar();
       }
@@ -621,7 +652,7 @@ async function fetchNostrTracksByAuthor(pubkeyHex) {
       socket.close();
     }
   };
-  
+
   socket.onerror = () => {
     if (statusEl) statusEl.innerText = "Connection error";
   };
@@ -678,8 +709,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
 
     let activePlayer = (currentMediaType === 'video') ? document.getElementById('ipodPodVideoPlayer') : document.getElementById('ipodAudioPlayer');
-    const jumpTime = 5; 
-    const volumeStep = 0.1; 
+    const jumpTime = 5;
+    const volumeStep = 0.1;
 
     if (e.key === "ArrowRight") {
       e.preventDefault();
@@ -717,7 +748,7 @@ function updateProgressBar(currentTime, duration) {
 
   const currentTimeEl = document.getElementById('ipodCurrentTime');
   const durationEl = document.getElementById('ipodDuration');
-  
+
   if (currentTimeEl) currentTimeEl.innerText = formatTime(currentTime);
   if (durationEl) durationEl.innerText = formatTime(duration);
 }
@@ -725,11 +756,11 @@ function updateProgressBar(currentTime, duration) {
 function toggleIpodShelf() {
   const shelf = document.getElementById('shelf');
   const overlay = document.getElementById('sidebarOverlay');
-  
+
   if (shelf) {
     shelf.classList.toggle('collapsed');
   }
-  
+
   if (overlay) {
     overlay.classList.toggle('opacity-0');
     overlay.classList.toggle('pointer-events-none');
@@ -742,18 +773,33 @@ window.filterAndOpenIpodShelf = function(type) {
   if (shelf && (shelf.classList.contains('hidden') || shelf.classList.contains('collapsed'))) {
     toggleIpodShelf();
   }
-  
+
   if (typeof renderIpodPlaylist === 'function') {
     renderIpodPlaylist(type);
   }
 };
 
 let selectedGenres = [];
+const tagSearchCounts = {};
+const TAG_LIMIT_STEP = 20;
+const TAG_LIMIT_MAX = 100;
+
+function getTagQueryLimit(tags) {
+  const key = [...tags].map(t => t.toLowerCase()).sort().join(',');
+  const currentCount = tagSearchCounts[key] || 0;
+  return Math.min(TAG_LIMIT_STEP * (currentCount + 1), TAG_LIMIT_MAX);
+}
+
+function recordTagSearch(tags) {
+  const key = [...tags].map(t => t.toLowerCase()).sort().join(',');
+  tagSearchCounts[key] = Math.min((tagSearchCounts[key] || 0) + 1, (TAG_LIMIT_MAX / TAG_LIMIT_STEP) - 1);
+}
 
 function toggleGenreFilter(genre) {
   if (genre === null) {
     selectedGenres = [];
-    fetchNostrTracks(); 
+    Object.keys(tagSearchCounts).forEach(k => delete tagSearchCounts[k]);
+    fetchNostrTracks();
   } else {
     const index = selectedGenres.indexOf(genre);
     if (index > -1) {
@@ -768,15 +814,22 @@ function toggleGenreFilter(genre) {
 
 async function fetchNostrTracksByTag(tags) {
   if (tags.length === 0) return fetchNostrTracks();
+
+  const limit = getTagQueryLimit(tags);
+  recordTagSearch(tags);
+
   const statusEl = document.getElementById('nostrStatus');
-  if (statusEl) statusEl.innerText = `Search by tag: ${tags.join(', ')}...`;
+  if (statusEl) {
+    statusEl.innerText = `Search by tag: ${tags.join(', ')} (limit ${limit})...`;
+  }
+
   const socket = new WebSocket(NOSTR_RELAYS[0]);
 
   socket.onopen = () => {
     const req = JSON.stringify([
-      "REQ", 
-      "baita_tag_sub", 
-      { kinds: [36787], "#t": tags, limit: 20 }
+      "REQ",
+      "baita_tag_sub",
+      { kinds: [36787], "#t": tags, limit }
     ]);
     socket.send(req);
   };
@@ -784,20 +837,26 @@ async function fetchNostrTracksByTag(tags) {
   socket.onmessage = (event) => {
     const data = JSON.parse(event.data);
     if (data[0] === "EVENT" && data[2]) {
-      const eventObj=data[2];
+      const eventObj = data[2];
       const dTagEntry = eventObj.tags.find(t => t[0] === 'd');
-      if (!dTagEntry || !dTagEntry[1]) return; 
+      if (!dTagEntry || !dTagEntry[1]) return;
       const dTagValue = dTagEntry[1];
       if (!seenTrackIds.has(dTagValue)) {
-        seenTrackIds.add(dTagValue); 
-        parseAndAddNostrTrack(data[2]);
+        seenTrackIds.add(dTagValue);
+        parseAndAddNostrTrack(eventObj);
         renderDynamicTagSidebar();
       }
     } else if (data[0] === "EOSE") {
-      if (statusEl) statusEl.innerText = `Found ${nostrTracks.length} tracks...`;
+      if (statusEl) {
+        statusEl.innerText = `Found ${nostrTracks.length} tracks (limit ${limit})...`;
+      }
       renderDynamicTagSidebar();
       socket.close();
     }
+  };
+
+  socket.onerror = () => {
+    if (statusEl) statusEl.innerText = "Connection error";
   };
 }
 
@@ -849,13 +908,13 @@ function renderDynamicTagSidebar() {
     'ambient': '🌌',
     'dark ambient': '⛚',
     'electronic': '💻',
-    'gruuv': '🕺',         
-    'house': '🏠',          
+    'gruuv': '🕺',
+    'house': '🏠',
     'tech-house': '🎛️',
     'disco': '🪩',
-    'funk': '🤹',          
+    'funk': '🤹',
     'deep-house': '🌊',
-    'black metal': '🦇',    
+    'black metal': '🦇',
     'metal': '🤘',
     'death-metal': '💀',
     'doom-metal': '⚰️',
@@ -877,8 +936,8 @@ function renderDynamicTagSidebar() {
 
     const btn = document.createElement('button');
     btn.className = `genre-filter-btn text-left px-2 py-1 rounded transition-colors text-xs flex items-center justify-between ${
-      isSelected 
-        ? 'bg-emerald-900/80 text-emerald-200 font-bold border border-emerald-500/50' 
+      isSelected
+        ? 'bg-emerald-900/80 text-emerald-200 font-bold border border-emerald-500/50'
         : 'hover:bg-emerald-950/40 text-emerald-300'
     }`;
     btn.setAttribute('data-genre', tag);
@@ -886,7 +945,7 @@ function renderDynamicTagSidebar() {
       <span class="flex items-center gap-1.5 truncate"><span>${icon}</span> <span class="capitalize">${escapeHtml(tag)}</span></span>
       <span class="text-[10px] opacity-60 font-mono">(${count})</span>
     `;
-    
+
     btn.onclick = () => toggleGenreFilter(tag);
     tagListContainer.appendChild(btn);
   });
