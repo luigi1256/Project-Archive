@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store App / Event Reader</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
+
+    <header class="max-w-5xl mx-auto pt-10 pb-6 px-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-800 pb-6">
+            <div>
+                <p class="text-xs font-mono uppercase tracking-wider text-purple-400 mb-1">
+                    Event &amp; App Inspector
+                </p>
+                <h1 id="pageTitle" class="text-3xl md:text-4xl font-extrabold text-gray-100">
+                    App Detail / Event
+                </h1>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="store_feed.html" class="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm font-medium transition">
+                    ← Weekly Feed
+                </a>
+                <a href="https://zapstore.dev" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-purple-950/60 hover:bg-purple-900/60 border border-purple-700/70 text-purple-300 rounded-lg text-sm font-medium transition">
+                    Zapstore ↗
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <section class="max-w-5xl mx-auto px-4 mb-6">
+        <form id="lookupForm" class="bg-gray-800 border border-gray-700 p-4 rounded-xl shadow-lg flex flex-col md:flex-row gap-3">
+            <div class="flex-1">
+                <label for="entityInput" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    Enter naddr1..., nevent1..., note1... o event id hex
+                </label>
+                <input
+                    id="entityInput"
+                    type="text"
+                    placeholder="naddr1... or nevent1... or 64-char hex id"
+                    class="w-full bg-gray-900 border border-gray-700 focus:border-purple-400 focus:outline-none rounded-lg px-3 py-2 text-sm text-gray-100 font-mono"
+                />
+            </div>
+            <div class="flex items-end gap-2">
+                <button
+                    type="submit"
+                    class="bg-purple-600 hover:bg-purple-500 text-white font-semibold px-4 py-2 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Load
+                </button>
+                <button
+                    type="button"
+                    id="copyRawBtn"
+                    class="bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold px-3 py-2 rounded-lg text-sm transition cursor-pointer disabled:opacity-40"
+                    disabled
+                >
+                    Copy JSON
+                </button>
+            </div>
+        </form>
+
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+            <span id="statusText">Waiting for a URL parameter or identifier...</span>
+            <span id="relayBadge" class="font-mono"></span>
+        </div>
+    </section>
+
+    <main class="max-w-5xl mx-auto px-4 pb-20">
+        <div id="loadingBox" class="hidden bg-gray-800/70 border border-gray-700 rounded-xl p-10 text-center text-gray-300">
+            Querying WebSocket relays...
+        </div>
+
+        <div id="errorBox" class="hidden bg-red-950/50 border border-red-800/70 rounded-xl p-6 text-red-200 text-sm"></div>
+
+        <article id="detailCard" class="hidden space-y-6">
+            <div class="bg-gray-800 border border-gray-700 rounded-2xl p-6 shadow-xl">
+                <div class="flex flex-col sm:flex-row items-start gap-5">
+                    <img
+                        id="appIcon"
+                        src=""
+                        alt="App icon"
+                        class="w-20 h-20 rounded-2xl object-cover bg-gray-900 border border-gray-700 shrink-0"
+                    />
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <h2 id="appName" class="text-2xl font-bold text-gray-100"></h2>
+                            <span id="kindBadge" class="text-xs font-mono bg-purple-950 text-purple-300 border border-purple-700/60 px-2.5 py-0.5 rounded-full"></span>
+                        </div>
+                        <p id="dTagText" class="text-xs font-mono text-purple-300/90 break-all mb-3"></p>
+                        <div id="fTagsList" class="flex flex-wrap gap-1.5 mb-3"></div>
+                        <p id="appSummary" class="text-sm text-gray-300 leading-relaxed whitespace-pre-line"></p>
+                    </div>
+                </div>
+
+                <div id="appActions" class="mt-6 pt-5 border-t border-gray-700/80 flex flex-wrap items-center gap-3">
+                    <a
+                        id="externalUrlBtn"
+                        href="#"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="hidden px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold transition"
+                    >
+                        Open link / download ↗
+                    </a>
+                    <a
+                        id="authorProfileLink"
+                        href="#"
+                        class="px-4 py-2 bg-gray-900 hover:bg-gray-700 border border-gray-700 text-gray-200 rounded-lg text-sm font-medium transition"
+                    >
+                        Author profile
+                    </a>
+                    <a
+                        id="repoActionBtn"
+                        href="#"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="hidden px-4 py-2 bg-purple-950/70 hover:bg-purple-900/70 border border-purple-700/70 text-purple-200 rounded-lg text-sm font-medium transition"
+                    >
+                        Repository ↗
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-lg">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+                        Author (Kind 0)
+                    </h3>
+                    <div class="flex items-center gap-3.5">
+                        <img
+                            id="authorAvatar"
+                            src=""
+                            alt="Author avatar"
+                            class="w-12 h-12 rounded-full object-cover bg-gray-900 border border-gray-700 shrink-0"
+                        />
+                        <div class="min-w-0 flex-1">
+                            <p id="authorName" class="text-sm font-bold text-gray-100 truncate">Unknown</p>
+                            <p id="authorNpub" class="text-xs font-mono text-gray-400 truncate"></p>
+                            <p id="authorNip05" class="text-xs font-mono text-emerald-400 truncate mt-0.5"></p>
+                        </div>
+                    </div>
+                    <p id="authorAbout" class="text-xs text-gray-300 mt-3 leading-relaxed"></p>
+                </div>
+
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-lg flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                                Repository
+                            </h3>
+                            <span id="repoSourceBadge" class="hidden text-[11px] font-mono text-purple-300 bg-purple-950/70 border border-purple-800/60 px-2 py-0.5 rounded"></span>
+                        </div>
+
+                        <div id="repoFoundBox" class="hidden space-y-3">
+                            <p id="repoUrlText" class="text-xs font-mono text-gray-200 bg-gray-900/90 border border-gray-700/80 rounded-lg px-3 py-2 break-all"></p>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a
+                                    id="repoCardLink"
+                                    href="#"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition"
+                                >
+                                    Open repository ↗
+                                </a>
+                                <button
+                                    type="button"
+                                    id="copyRepoBtn"
+                                    class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-lg text-xs font-medium transition cursor-pointer"
+                                >
+                                    Copy URL
+                                </button>
+                            </div>
+                        </div>
+
+                        <p id="repoEmptyText" class="text-xs text-gray-500 italic">
+                            No repository URLs found in event content or tags.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-lg">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+                    Event Information
+                </h3>
+                <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                    <div>
+                        <dt class="text-gray-400 mb-0.5">Event ID</dt>
+                        <dd id="metaEventId" class="font-mono text-gray-200 truncate" title=""></dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400 mb-0.5">Kind</dt>
+                        <dd id="metaKind" class="font-mono text-gray-200"></dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400 mb-0.5">Published</dt>
+                        <dd id="metaDate" class="font-mono text-gray-200"></dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-400 mb-0.5">Source relay</dt>
+                        <dd id="metaRelay" class="font-mono text-purple-300 truncate" title=""></dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-lg">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+                    Event Tags
+                </h3>
+                <div id="tagsTableContainer" class="overflow-x-auto"></div>
+            </div>
+
+            <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Raw Event JSON
+                    </h3>
+                    <span id="rawSize" class="text-xs font-mono text-gray-500"></span>
+                </div>
+                <pre id="rawJsonPre" class="bg-gray-950 border border-gray-800 rounded-lg p-4 text-xs font-mono text-gray-200 overflow-x-auto max-h-96"></pre>
+            </div>
+        </article>
+    </main>
+
+    <script src="cache.js"></script>
+    <script type="module">
+        import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
+
+        const PRIMARY_TRUST_RELAY = 'wss://relay.zapstore.dev';
+        const FALLBACK_RELAYS = [
+            'wss://offchain.pub/',
+            'wss://nos.lol',
+            'wss://nostr.stakey.net',
+            'wss://relay.ditto.pub'
+        ];
+
+        const pool = new SimplePool();
+        let currentEvent = null;
+        let currentRepoUrl = '';
+
+        const statusEl = document.getElementById('statusText');
+        const relayBadgeEl = document.getElementById('relayBadge');
+        const loadingEl = document.getElementById('loadingBox');
+        const errorEl = document.getElementById('errorBox');
+        const detailCardEl = document.getElementById('detailCard');
+        const copyRawBtn = document.getElementById('copyRawBtn');
+        const copyRepoBtn = document.getElementById('copyRepoBtn');
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function isSafeHttpUrl(url) {
+            if (!url || typeof url !== 'string') return false;
+            try {
+                const parsed = new URL(url.trim());
+                return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function getTagValue(event, tagName) {
+            if (!Array.isArray(event?.tags)) return '';
+            const found = event.tags.find(t => t[0] === tagName && t[1]);
+            return found ? found[1] : '';
+        }
+
+        function getAllFTags(event) {
+            if (!Array.isArray(event?.tags)) return [];
+            return event.tags
+                .filter(t => t[0] === 'f' && typeof t[1] === 'string' && t[1].trim() !== '')
+                .map(t => t[1].trim());
+        }
+
+        function extractRepositoryInfo(event, parsedJson = {}) {
+            const jsonCandidates = [
+                { key: 'repository', val: parsedJson.repository },
+                { key: 'repo', val: parsedJson.repo },
+                { key: 'code', val: parsedJson.code },
+                { key: 'source', val: parsedJson.source },
+                { key: 'git', val: parsedJson.git }
+            ];
+
+            for (const item of jsonCandidates) {
+                if (isSafeHttpUrl(item.val)) {
+                    return { url: item.val.trim(), source: `content.${item.key}` };
+                }
+            }
+
+            if (Array.isArray(event?.tags)) {
+                for (const tag of event.tags) {
+                    const tagName = (tag[0] || '').toLowerCase();
+                    const tagVal = (tag[1] || '').trim();
+                    if (['repository', 'repo', 'source', 'code', 'git'].includes(tagName) && isSafeHttpUrl(tagVal)) {
+                        return { url: tagVal, source: `tag:${tag[0]}` };
+                    }
+                }
+
+                for (const tag of event.tags) {
+                    if (tag[0] === 'r') {
+                        const tagVal = (tag[1] || '').trim();
+                        const marker = (tag[2] || '').toLowerCase();
+                        if (isSafeHttpUrl(tagVal)) {
+                            const looksLikeRepo =
+                                marker.includes('repo') ||
+                                marker.includes('source') ||
+                                marker.includes('git') ||
+                                /(github\.com|gitlab\.com|codeberg\.org|sr\.ht|gitea|forgejo|zapstore\.dev)/i.test(tagVal);
+                            if (looksLikeRepo) {
+                                return { url: tagVal, source: marker ? `tag:r (${marker})` : 'tag:r' };
+                            }
+                        }
+                    }
+                }
+            }
+
+            return { url: '', source: '' };
+        }
+
+        function parseAppMetadata(event) {
+            let parsedJson = {};
+            try {
+                if (event.content && event.content.trim().startsWith('{')) {
+                    parsedJson = JSON.parse(event.content);
+                }
+            } catch (_) {}
+
+            const dTag = getTagValue(event, 'd');
+            const nameTag = getTagValue(event, 'name') || getTagValue(event, 'title');
+            const iconTag = getTagValue(event, 'icon') || getTagValue(event, 'image');
+            const summaryTag = getTagValue(event, 'summary') || getTagValue(event, 'description');
+            const fTags = getAllFTags(event);
+            const repoInfo = extractRepositoryInfo(event, parsedJson);
+
+            const appName = parsedJson.name || nameTag || dTag || `Event kind ${event.kind}`;
+            const appIcon = parsedJson.icon || parsedJson.image || iconTag || '';
+            const appSummary =
+                parsedJson.summary ||
+                parsedJson.description ||
+                (parsedJson.name ? '' : event.content) ||
+                summaryTag ||
+                '';
+            const appUrl =
+                parsedJson.url ||
+                parsedJson.website ||
+                parsedJson.download ||
+                getTagValue(event, 'url') ||
+                getTagValue(event, 'r') ||
+                '';
+
+            return {
+                dTag,
+                appName,
+                appIcon,
+                appSummary,
+                appUrl,
+                fTags,
+                repoUrl: repoInfo.url,
+                repoSource: repoInfo.source
+            };
+        }
+
+        function parseInputIdentifier(raw) {
+            const val = (raw || '').trim();
+            if (!val) return null;
+
+            if (/^[0-9a-fA-F]{64}$/.test(val)) {
+                return { mode: 'event_id', id: val.toLowerCase(), relays: [] };
+            }
+
+            try {
+                const decoded = nip19.decode(val);
+                if (decoded.type === 'naddr') {
+                    return {
+                        mode: 'naddr',
+                        kind: decoded.data.kind,
+                        pubkey: decoded.data.pubkey.toLowerCase(),
+                        identifier: decoded.data.identifier,
+                        relays: Array.isArray(decoded.data.relays) ? decoded.data.relays : []
+                    };
+                }
+                if (decoded.type === 'nevent') {
+                    return {
+                        mode: 'event_id',
+                        id: decoded.data.id.toLowerCase(),
+                        relays: Array.isArray(decoded.data.relays) ? decoded.data.relays : []
+                    };
+                }
+                if (decoded.type === 'note' && typeof decoded.data === 'string') {
+                    return {
+                        mode: 'event_id',
+                        id: decoded.data.toLowerCase(),
+                        relays: []
+                    };
+                }
+            } catch (_) {}
+
+            return { mode: 'invalid', raw: val };
+        }
+
+        async function fetchEventWithFallback(parsed, extraRelays = []) {
+            const customRelays = [...new Set([...extraRelays, ...parsed.relays].filter(Boolean))];
+            const primaryBatch = customRelays.length > 0 ? customRelays : [PRIMARY_TRUST_RELAY];
+
+            const filter =
+                parsed.mode === 'naddr'
+                    ? {
+                          kinds: [parsed.kind],
+                          authors: [parsed.pubkey],
+                          '#d': [parsed.identifier],
+                          limit: 5
+                      }
+                    : {
+                          ids: [parsed.id],
+                          limit: 5
+                      };
+
+            statusEl.textContent = `Query on ${primaryBatch.join(', ')}...`;
+            let events = [];
+            let sourceRelay = primaryBatch[0];
+
+            try {
+                events = await pool.querySync(primaryBatch, filter);
+            } catch (err) {
+                console.warn('Primary query error:', err);
+            }
+
+            if (!events || events.length === 0) {
+                const fallbackBatch = [...new Set([PRIMARY_TRUST_RELAY, ...FALLBACK_RELAYS])];
+                statusEl.textContent = 'No immediate results, trying fallback relays';
+                try {
+                    events = await pool.querySync(fallbackBatch, filter);
+                    sourceRelay = fallbackBatch.join(', ');
+                } catch (err) {
+                    console.warn('Error query fallback:', err);
+                }
+            }
+
+            if (!events || events.length === 0) {
+                return { event: null, sourceRelay };
+            }
+
+            events.sort((a, b) => b.created_at - a.created_at);
+            return { event: events[0], sourceRelay };
+        }
+
+        async function loadAuthorProfile(pubkey, relaysToUse) {
+            let profile = null;
+            if (typeof getProfileFromCache === 'function') {
+                profile = getProfileFromCache(pubkey);
+            }
+
+            if (!profile) {
+                try {
+                    const metaEvents = await pool.querySync(
+                        [...new Set([PRIMARY_TRUST_RELAY, ...relaysToUse, ...FALLBACK_RELAYS])],
+                        { authors: [pubkey], kinds: [0], limit: 3 }
+                    );
+                    if (metaEvents && metaEvents.length > 0) {
+                        metaEvents.sort((a, b) => b.created_at - a.created_at);
+                        profile = JSON.parse(metaEvents[0].content);
+                        if (typeof saveProfileToCache === 'function') {
+                            saveProfileToCache(pubkey, profile);
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            let npub = '';
+            try {
+                npub = nip19.npubEncode(pubkey);
+            } catch (_) {}
+
+            const fallbackAvatar = `https://api.dicebear.com/7.x/identicon/svg?seed=${pubkey}`;
+            const displayName =
+                profile?.display_name ||
+                profile?.name ||
+                (npub ? `${npub.slice(0, 10)}...${npub.slice(-6)}` : pubkey.slice(0, 10));
+
+            document.getElementById('authorAvatar').src = profile?.picture || fallbackAvatar;
+            document.getElementById('authorAvatar').onerror = function () {
+                this.onerror = null;
+                this.src = fallbackAvatar;
+            };
+            document.getElementById('authorName').textContent = displayName;
+            document.getElementById('authorNpub').textContent = npub || pubkey;
+            document.getElementById('authorNip05').textContent = profile?.nip05 ? `✓ ${profile.nip05}` : '';
+            document.getElementById('authorAbout').textContent = profile?.about || '';
+            document.getElementById('authorProfileLink').href = npub ? `profile.html?npub=${npub}` : '#';
+        }
+
+        function renderRepositorySection(repoUrl, repoSource) {
+            currentRepoUrl = repoUrl || '';
+
+            const repoActionBtn = document.getElementById('repoActionBtn');
+            const repoFoundBox = document.getElementById('repoFoundBox');
+            const repoEmptyText = document.getElementById('repoEmptyText');
+            const repoUrlText = document.getElementById('repoUrlText');
+            const repoCardLink = document.getElementById('repoCardLink');
+            const repoSourceBadge = document.getElementById('repoSourceBadge');
+
+            if (currentRepoUrl && isSafeHttpUrl(currentRepoUrl)) {
+                repoActionBtn.href = currentRepoUrl;
+                repoActionBtn.classList.remove('hidden');
+
+                repoCardLink.href = currentRepoUrl;
+                repoUrlText.textContent = currentRepoUrl;
+                repoFoundBox.classList.remove('hidden');
+                repoEmptyText.classList.add('hidden');
+
+                if (repoSource) {
+                    repoSourceBadge.textContent = repoSource;
+                    repoSourceBadge.classList.remove('hidden');
+                } else {
+                    repoSourceBadge.classList.add('hidden');
+                }
+            } else {
+                repoActionBtn.classList.add('hidden');
+                repoActionBtn.href = '#';
+
+                repoFoundBox.classList.add('hidden');
+                repoEmptyText.classList.remove('hidden');
+                repoSourceBadge.classList.add('hidden');
+            }
+        }
+
+        function renderEvent(event, sourceRelay) {
+            currentEvent = event;
+            copyRawBtn.disabled = false;
+
+            const meta = parseAppMetadata(event);
+            const fallbackIcon = `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(meta.dTag || event.id)}`;
+
+            document.title = `${meta.appName} — Zapstore Reader`;
+            document.getElementById('pageTitle').textContent = meta.appName;
+            document.getElementById('appName').textContent = meta.appName;
+            document.getElementById('kindBadge').textContent = `Kind ${event.kind}`;
+            document.getElementById('dTagText').textContent = meta.dTag ? `d: ${meta.dTag}` : '';
+            document.getElementById('appSummary').textContent =
+                meta.appSummary || 'No text description in this event.';
+
+            const iconEl = document.getElementById('appIcon');
+            iconEl.src = meta.appIcon || fallbackIcon;
+            iconEl.onerror = function () {
+                this.onerror = null;
+                this.src = fallbackIcon;
+            };
+
+            const fTagsEl = document.getElementById('fTagsList');
+            fTagsEl.innerHTML = meta.fTags
+                .map(f => `<span class="text-xs font-mono bg-gray-900 text-purple-300 border border-gray-700 px-2 py-0.5 rounded">f:${escapeHtml(f)}</span>`)
+                .join('');
+
+            const extBtn = document.getElementById('externalUrlBtn');
+            if (meta.appUrl && isSafeHttpUrl(meta.appUrl) && meta.appUrl !== meta.repoUrl) {
+                extBtn.href = meta.appUrl;
+                extBtn.classList.remove('hidden');
+            } else {
+                extBtn.classList.add('hidden');
+            }
+
+            renderRepositorySection(meta.repoUrl, meta.repoSource);
+            const eventIdEl = document.getElementById('metaEventId');
+            eventIdEl.textContent = event.id;
+            eventIdEl.title = event.id;
+
+            document.getElementById('metaKind').textContent = String(event.kind);
+            document.getElementById('metaDate').textContent = new Date(event.created_at * 1000).toLocaleString(undefined);
+
+            const relayVal = sourceRelay || PRIMARY_TRUST_RELAY;
+            const metaRelayEl = document.getElementById('metaRelay');
+            metaRelayEl.textContent = relayVal;
+            metaRelayEl.title = relayVal;
+
+            const tagsContainer = document.getElementById('tagsTableContainer');
+            if (Array.isArray(event.tags) && event.tags.length > 0) {
+                const rows = event.tags
+                    .map(
+                        (tag, idx) => `
+                        <tr class="border-b border-gray-800/80 last:border-b-0">
+                            <td class="py-1.5 pr-3 text-gray-500 font-mono">${idx}</td>
+                            <td class="py-1.5 pr-3 font-mono text-purple-300 font-semibold">${escapeHtml(tag[0] || '')}</td>
+                            <td class="py-1.5 font-mono text-gray-200 break-all">${escapeHtml(tag.slice(1).join(' | '))}</td>
+                        </tr>`
+                    )
+                    .join('');
+                tagsContainer.innerHTML = `
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="text-gray-400 border-b border-gray-700">
+                                <th class="pb-2 pr-3">#</th>
+                                <th class="pb-2 pr-3">Tag</th>
+                                <th class="pb-2">Values</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>`;
+            } else {
+                tagsContainer.innerHTML = '<p class="text-xs text-gray-500">No tags present.</p>';
+            }
+
+            const rawJson = JSON.stringify(event, null, 2);
+            document.getElementById('rawJsonPre').textContent = rawJson;
+            document.getElementById('rawSize').textContent = `${new Blob([rawJson]).size} bytes`;
+
+            detailCardEl.classList.remove('hidden');
+            relayBadgeEl.textContent = `Relay: ${relayVal}`;
+        }
+
+        function showError(msg) {
+            detailCardEl.classList.add('hidden');
+            loadingEl.classList.add('hidden');
+            renderRepositorySection('', '');
+            errorEl.textContent = msg;
+            errorEl.classList.remove('hidden');
+            statusEl.textContent = 'Error loading.';
+        }
+
+        async function runLookup(rawValue) {
+            const parsed = parseInputIdentifier(rawValue);
+            if (!parsed) {
+                showError('Specify a naddr, nevent, note, or id parameter in the URL or in the form above.');
+                return;
+            }
+            if (parsed.mode === 'invalid') {
+                showError(`Unrecognized identifier: "${parsed.raw}". Use naddr1..., nevent1..., note1... or a 64-character hexadecimal id.`);
+                return;
+            }
+
+            errorEl.classList.add('hidden');
+            detailCardEl.classList.add('hidden');
+            loadingEl.classList.remove('hidden');
+            copyRawBtn.disabled = true;
+
+            const { event, sourceRelay } = await fetchEventWithFallback(parsed);
+            loadingEl.classList.add('hidden');
+
+            if (!event) {
+                showError('Event not found');
+                return;
+            }
+
+            statusEl.textContent = 'Event successfully loaded.';
+            renderEvent(event, sourceRelay);
+            await loadAuthorProfile(event.pubkey, parsed.relays || []);
+        }
+
+        document.getElementById('lookupForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const val = document.getElementById('entityInput').value.trim();
+            if (!val) return;
+            const url = new URL(window.location.href);
+            url.search = '';
+            url.searchParams.set(val.startsWith('naddr1') ? 'naddr' : 'nevent', val);
+            window.history.replaceState({}, '', url.toString());
+            runLookup(val);
+        });
+
+        copyRawBtn.addEventListener('click', async () => {
+            if (!currentEvent) return;
+            try {
+                await navigator.clipboard.writeText(JSON.stringify(currentEvent, null, 2));
+                const prev = copyRawBtn.textContent;
+                copyRawBtn.textContent = 'Copied!';
+                setTimeout(() => {
+                    copyRawBtn.textContent = prev;
+                }, 1500);
+            } catch (_) {}
+        });
+
+        copyRepoBtn.addEventListener('click', async () => {
+            if (!currentRepoUrl) return;
+            try {
+                await navigator.clipboard.writeText(currentRepoUrl);
+                const prev = copyRepoBtn.textContent;
+                copyRepoBtn.textContent = 'Copied!';
+                setTimeout(() => {
+                    copyRepoBtn.textContent = prev;
+                }, 1500);
+            } catch (_) {}
+        });
+
+        const params = new URLSearchParams(window.location.search);
+        const initialParam =
+            params.get('naddr') ||
+            params.get('nevent') ||
+            params.get('note') ||
+            params.get('id') ||
+            '';
+
+        if (initialParam) {
+            document.getElementById('entityInput').value = initialParam;
+            runLookup(initialParam);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Weekly</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
+
+    <header class="max-w-7xl mx-auto pt-12 pb-6 px-4 text-center">
+        <h1 class="text-4xl md:text-5xl font-extrabold text-purple-400 mb-3" id="feedTitle">
+            Store Weekly Apps
+        </h1>
+        <p class="text-sm text-gray-400">
+            Kind <code class="text-purple-300">32267</code> · Last 7 days 
+        </p>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 mb-4">
+        <div class="bg-gray-800 border border-gray-700 p-4 rounded-xl flex flex-col md:flex-row justify-between items-center shadow-lg gap-4">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 text-sm">
+                <span id="statusText" class="text-gray-300 font-medium">Ready. Press "First Search" to start.</span>
+                <span id="relayStats" class="text-gray-400"></span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="https://zapstore.dev" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-purple-950/60 border border-purple-700/70 text-purple-300 hover:bg-purple-900/60 rounded-lg font-medium transition text-sm">
+                    Zapstore ↗
+                </a>
+                <a href="resource_hub.html" class="px-4 py-2 border border-gray-700 rounded-lg font-medium hover:bg-gray-700 transition text-sm">
+                    ← Back to resource
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <section class="max-w-7xl mx-auto px-4 mb-6">
+        <form id="searchForm" class="bg-gray-800 border border-gray-700 p-4 rounded-xl shadow-lg grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-4">
+                <label for="searchQuery" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    Search app (name, package d, description)
+                </label>
+                <input
+                    id="searchQuery"
+                    type="text"
+                    placeholder="Es. nostr, wallet, relay, music..."
+                    class="w-full bg-gray-900 border border-gray-700 focus:border-purple-400 focus:outline-none rounded-lg px-3 py-2 text-sm text-gray-100"
+                />
+            </div>
+
+            <div class="md:col-span-3">
+                <label for="npubFilter" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    Filter Author (npub o hex)
+                </label>
+                <input
+                    id="npubFilter"
+                    type="text"
+                    placeholder="npub1... (empty = all)"
+                    class="w-full bg-gray-900 border border-gray-700 focus:border-purple-400 focus:outline-none rounded-lg px-3 py-2 text-sm text-gray-100 font-mono"
+                />
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="fTagFilter" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    Tag index "f"
+                </label>
+                <select
+                    id="fTagFilter"
+                    class="w-full bg-gray-900 border border-gray-700 focus:border-purple-400 focus:outline-none rounded-lg px-3 py-2 text-sm text-gray-100 font-mono"
+                >
+                    <option value="">All tags f</option>
+                </select>
+            </div>
+
+            <div class="md:col-span-3 flex items-end gap-2">
+                <button
+                    type="button"
+                    id="initialSearchBtn"
+                    class="flex-1 bg-purple-600 hover:bg-purple-500 text-white font-semibold py-2 px-3 rounded-lg text-sm transition cursor-pointer"
+                >
+                    First search
+                </button>
+                <button
+                    type="button"
+                    id="updateBtn"
+                    class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 px-3 rounded-lg text-sm transition cursor-pointer"
+                >
+                    Update
+                </button>
+                <button
+                    type="button"
+                    id="resetBtn"
+                    title="Reset filters"
+                    class="bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-2.5 rounded-lg text-sm transition cursor-pointer"
+                >
+                    ↺
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <section class="max-w-7xl mx-auto px-4 mb-6 hidden" id="authorsBarSection">
+        <div class="bg-gray-800 border border-gray-700 p-4 rounded-xl shadow-lg">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Featured Publishers (Last 7 Days)</h3>
+                <span id="catalogKeyHint" class="text-[11px] font-mono text-emerald-400"></span>
+            </div>
+            <div id="authorsBarContainer" class="flex gap-4 overflow-x-auto pb-2"></div>
+        </div>
+    </section>
+
+    <section class="max-w-7xl mx-auto px-4 mb-6" id="tabsSection">
+        <div class="flex flex-wrap items-center justify-between border-b border-gray-700 gap-2">
+            <div class="flex flex-wrap">
+                <button
+                    id="tabDevBtn"
+                    onclick="switchTab('dev')"
+                    class="px-5 py-3 font-semibold text-sm border-b-2 border-purple-400 text-purple-400 focus:outline-none transition cursor-pointer"
+                >
+                    👨‍💻 Developer Signed (<span id="devCount">0</span>)
+                </button>
+                <button
+                    id="tabCatalogBtn"
+                    onclick="switchTab('catalog')"
+                    class="px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-400 hover:text-gray-200 focus:outline-none transition cursor-pointer"
+                >
+                    🏛️ Zapstore Catalog Signed (<span id="catalogCount">0</span>)
+                </button>
+                <button
+                    id="tabNoFTagBtn"
+                    onclick="switchTab('noftag')"
+                    class="px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-400 hover:text-gray-200 focus:outline-none transition cursor-pointer"
+                >
+                    ⚠️ No f tags (<span id="noFTagCount">0</span>)
+                </button>
+            </div>
+            <span class="text-xs text-gray-500 pb-2 md:pb-0">Column grid</span>
+        </div>
+    </section>
+
+    <main class="max-w-7xl mx-auto px-4 pb-24">
+        <div id="loading" class="text-center text-gray-400 text-lg py-12 hidden">Loading events kind 32267...</div>
+        <div id="idleNotice" class="text-center text-gray-400 text-base py-12">
+            Click on <strong class="text-purple-300">First search</strong>.
+        </div>
+
+        <div id="gridDevApps" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"></div>
+        <div id="gridCatalogApps" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 hidden"></div>
+        <div id="gridNoFTagApps" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 hidden"></div>
+    </main>
+
+    <script src="cache.js"></script>
+    <script type="module">
+        import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
+
+        const PRIMARY_TRUST_RELAY = 'wss://relay.zapstore.dev';
+        const FALLBACK_RELAYS = [
+            'wss://offchain.pub/',
+            'wss://nos.lol',
+            'wss://nostr.stakey.net',
+            'wss://relay.ditto.pub'
+        ];
+
+        const KNOWN_ZAPSTORE_CATALOG_NPUB = '';
+        const NO_F_TAG_SENTINEL = '__NO_F_TAG__';
+
+        const APP_KIND = 32267;
+        const SEVEN_DAYS_SEC = 7 * 24 * 60 * 60;
+
+        const pool = new SimplePool();
+        let activeRelays = [PRIMARY_TRUST_RELAY, ...FALLBACK_RELAYS];
+        let detectedCatalogHex = null;
+        let currentTab = 'dev';
+        const eventsStore = new Map();
+        const fTagIndex = new Map();
+        let noFTagCountTotal = 0;
+        let latestSeenTimestamp = null;
+
+        window.switchTab = function(tabName) {
+            currentTab = tabName;
+
+            const tabs = {
+                dev: {
+                    btn: document.getElementById('tabDevBtn'),
+                    grid: document.getElementById('gridDevApps'),
+                    activeClass: "px-5 py-3 font-semibold text-sm border-b-2 border-purple-400 text-purple-400 focus:outline-none transition cursor-pointer"
+                },
+                catalog: {
+                    btn: document.getElementById('tabCatalogBtn'),
+                    grid: document.getElementById('gridCatalogApps'),
+                    activeClass: "px-5 py-3 font-semibold text-sm border-b-2 border-purple-400 text-purple-400 focus:outline-none transition cursor-pointer"
+                },
+                noftag: {
+                    btn: document.getElementById('tabNoFTagBtn'),
+                    grid: document.getElementById('gridNoFTagApps'),
+                    activeClass: "px-5 py-3 font-semibold text-sm border-b-2 border-amber-400 text-amber-300 focus:outline-none transition cursor-pointer"
+                }
+            };
+
+            const inactiveClass = "px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-400 hover:text-gray-200 focus:outline-none transition cursor-pointer";
+
+            for (const [key, cfg] of Object.entries(tabs)) {
+                if (key === tabName) {
+                    cfg.btn.className = cfg.activeClass;
+                    cfg.grid.classList.remove('hidden');
+                } else {
+                    cfg.btn.className = inactiveClass;
+                    cfg.grid.classList.add('hidden');
+                }
+            }
+        };
+
+        function resolveAuthorHex(rawInput) {
+            if (!rawInput) return null;
+            const trimmed = rawInput.trim();
+            if (!trimmed) return null;
+
+            if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
+                return trimmed.toLowerCase();
+            }
+
+            try {
+                if (trimmed.startsWith('npub1')) {
+                    const decoded = nip19.decode(trimmed);
+                    if (decoded.type === 'npub' && typeof decoded.data === 'string') {
+                        return decoded.data.toLowerCase();
+                    }
+                }
+                if (trimmed.startsWith('nprofile1')) {
+                    const decoded = nip19.decode(trimmed);
+                    if (decoded.type === 'nprofile' && decoded.data?.pubkey) {
+                        return decoded.data.pubkey.toLowerCase();
+                    }
+                }
+            } catch (_) {}
+
+            return null;
+        }
+
+        function getTagValue(event, tagName) {
+            if (!Array.isArray(event.tags)) return '';
+            const found = event.tags.find(t => t[0] === tagName && t[1]);
+            return found ? found[1] : '';
+        }
+
+        function getAllFTags(event) {
+            if (!Array.isArray(event.tags)) return [];
+            return event.tags
+                .filter(t => t[0] === 'f' && typeof t[1] === 'string' && t[1].trim() !== '')
+                .map(t => t[1].trim());
+        }
+
+        function rebuildFTagIndex() {
+            fTagIndex.clear();
+            noFTagCountTotal = 0;
+
+            for (const ev of eventsStore.values()) {
+                const fValues = getAllFTags(ev);
+                if (fValues.length === 0) {
+                    noFTagCountTotal++;
+                    continue;
+                }
+                for (const fVal of fValues) {
+                    if (!fTagIndex.has(fVal)) {
+                        fTagIndex.set(fVal, new Set());
+                    }
+                    fTagIndex.get(fVal).add(ev.id);
+                }
+            }
+            populateFTagSelect();
+        }
+
+        function populateFTagSelect() {
+            const selectEl = document.getElementById('fTagFilter');
+            if (!selectEl) return;
+            const currentVal = selectEl.value;
+
+            const sortedTags = Array.from(fTagIndex.entries())
+                .sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]));
+
+            selectEl.innerHTML = `<option value="">All the tag f (${eventsStore.size})</option>`;
+
+            if (noFTagCountTotal > 0) {
+                const noTagOpt = document.createElement('option');
+                noTagOpt.value = NO_F_TAG_SENTINEL;
+                noTagOpt.textContent = `⚠️ Without f tags (${noFTagCountTotal})`;
+                selectEl.appendChild(noTagOpt);
+            }
+
+            for (const [tagVal, idSet] of sortedTags) {
+                const opt = document.createElement('option');
+                opt.value = tagVal;
+                opt.textContent = `${tagVal} (${idSet.size})`;
+                selectEl.appendChild(opt);
+            }
+
+            if (currentVal && (currentVal === NO_F_TAG_SENTINEL || fTagIndex.has(currentVal))) {
+                selectEl.value = currentVal;
+            }
+        }
+
+        async function detectZapstoreCatalogPubkey(events) {
+            const explicitHex = resolveAuthorHex(KNOWN_ZAPSTORE_CATALOG_NPUB);
+            if (explicitHex) return explicitHex;
+
+            const counts = new Map();
+            events.forEach(ev => counts.set(ev.pubkey, (counts.get(ev.pubkey) || 0) + 1));
+
+            for (const [pubkey] of counts.entries()) {
+                const profile = typeof getProfileFromCache === 'function' ? getProfileFromCache(pubkey) : null;
+                const pname = (profile?.name || profile?.display_name || '').toLowerCase();
+                if (pname.includes('zapstore')) {
+                    return pubkey.toLowerCase();
+                }
+            }
+
+            return null;
+        }
+
+        function parseAppMetadata(event) {
+            let parsedJson = {};
+            try {
+                if (event.content && event.content.trim().startsWith('{')) {
+                    parsedJson = JSON.parse(event.content);
+                }
+            } catch (_) {}
+
+            const dTag = getTagValue(event, 'd');
+            const nameTag = getTagValue(event, 'name') || getTagValue(event, 'title');
+            const iconTag = getTagValue(event, 'icon') || getTagValue(event, 'image');
+            const summaryTag = getTagValue(event, 'summary') || getTagValue(event, 'description');
+            const fTags = getAllFTags(event);
+
+            const appName = parsedJson.name || nameTag || dTag || 'Unnamed app';
+            const appIcon = parsedJson.icon || parsedJson.image || iconTag || '';
+            const appSummary = parsedJson.summary || parsedJson.description || (parsedJson.name ? '' : event.content) || summaryTag || '';
+            const appUrl = parsedJson.url || parsedJson.website || parsedJson.download || getTagValue(event, 'url') || getTagValue(event, 'r') || '';
+
+            return { dTag, appName, appIcon, appSummary, appUrl, fTags };
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        async function queryWebSocketRelays(filter) {
+            const statusEl = document.getElementById('statusText');
+            const statsEl = document.getElementById('relayStats');
+
+            statusEl.innerText = `WebSocket query su ${PRIMARY_TRUST_RELAY}...`;
+            let events = [];
+            let usedFallback = false;
+
+            try {
+                events = await pool.querySync([PRIMARY_TRUST_RELAY], filter);
+            } catch (err) {
+                console.warn("WebSocket error on primary trust relay:", err);
+            }
+
+            if (!events || events.length === 0) {
+                usedFallback = true;
+                statusEl.innerText = "No events on primary, I try WebSocket fallback...";
+                try {
+                    events = await pool.querySync(FALLBACK_RELAYS, filter);
+                    activeRelays = FALLBACK_RELAYS;
+                } catch (err) {
+                    console.warn("WebSocket error on fallback relays:", err);
+                }
+            } else {
+                activeRelays = [PRIMARY_TRUST_RELAY];
+            }
+
+            if (statsEl) {
+                statsEl.innerHTML = usedFallback
+                    ? `WS Trust: <span class="font-semibold text-amber-400">Fallback (${activeRelays.length} relay)</span>`
+                    : `WS Trust: <span class="font-semibold text-emerald-400">Primary (${PRIMARY_TRUST_RELAY})</span>`;
+            }
+
+            return events || [];
+        }
+
+        function applyFiltersAndRender() {
+            const searchText = document.getElementById('searchQuery').value || '';
+            const fTagSelected = document.getElementById('fTagFilter').value || '';
+            const sinceCutoff = Math.floor(Date.now() / 1000) - SEVEN_DAYS_SEC;
+
+            const allValid = Array.from(eventsStore.values())
+                .filter(ev => ev && ev.id && ev.created_at >= sinceCutoff)
+                .sort((a, b) => b.created_at - a.created_at);
+
+            let byFTag = allValid;
+            if (fTagSelected === NO_F_TAG_SENTINEL) {
+                byFTag = allValid.filter(ev => getAllFTags(ev).length === 0);
+            } else if (fTagSelected) {
+                byFTag = allValid.filter(ev => getAllFTags(ev).includes(fTagSelected));
+            }
+
+            const q = searchText.trim().toLowerCase();
+            const filteredEvents = q
+                ? byFTag.filter(ev => {
+                    const meta = parseAppMetadata(ev);
+                    const fString = meta.fTags.join(' ');
+                    const haystack = `${meta.appName} ${meta.dTag} ${meta.appSummary} ${fString} ${ev.content || ''} ${ev.pubkey}`.toLowerCase();
+                    return haystack.includes(q);
+                })
+                : byFTag;
+
+            const catalogSignedEvents = [];
+            const devSignedEvents = [];
+            const noFTagEvents = [];
+
+            filteredEvents.forEach(ev => {
+                const fTags = getAllFTags(ev);
+                if (fTags.length === 0) {
+                    noFTagEvents.push(ev);
+                } else if (detectedCatalogHex && ev.pubkey.toLowerCase() === detectedCatalogHex) {
+                    catalogSignedEvents.push(ev);
+                } else {
+                    devSignedEvents.push(ev);
+                }
+            });
+
+            document.getElementById('devCount').innerText = devSignedEvents.length;
+            document.getElementById('catalogCount').innerText = catalogSignedEvents.length;
+            document.getElementById('noFTagCount').innerText = noFTagEvents.length;
+
+            renderAppsGrid('gridDevApps', devSignedEvents, 'No apps with f tags signed directly by developers in the last 7 days.', 'dev');
+            renderAppsGrid('gridCatalogApps', catalogSignedEvents, 'No f-tagged apps signed by the Zapstore Catalog in the last 7 days.', 'catalog');
+            renderAppsGrid('gridNoFTagApps', noFTagEvents, 'No apps without f tags in the last 7 days.', 'noftag');
+
+            if (fTagSelected === NO_F_TAG_SENTINEL && noFTagEvents.length > 0) {
+                switchTab('noftag');
+            } else if (devSignedEvents.length === 0 && catalogSignedEvents.length > 0) {
+                switchTab('catalog');
+            } else if (devSignedEvents.length === 0 && catalogSignedEvents.length === 0 && noFTagEvents.length > 0) {
+                switchTab('noftag');
+            } else {
+                switchTab(currentTab);
+            }
+
+            if (filteredEvents.length > 0) {
+                document.getElementById('authorsBarSection').classList.remove('hidden');
+            } else {
+                document.getElementById('authorsBarSection').classList.add('hidden');
+            }
+
+            return filteredEvents;
+        }
+
+        async function runSearch({ isUpdate = false } = {}) {
+            const loadingEl = document.getElementById('loading');
+            const idleEl = document.getElementById('idleNotice');
+            const statusEl = document.getElementById('statusText');
+            const authorInput = document.getElementById('npubFilter').value || '';
+
+            const authorHex = resolveAuthorHex(authorInput);
+            if (authorInput.trim() && !authorHex) {
+                statusEl.innerText = "Invalid author format npub / hex.";
+                return;
+            }
+
+            idleEl.classList.add('hidden');
+            loadingEl.classList.remove('hidden');
+            loadingEl.innerText = isUpdate
+                ? "(Update) kind 32267 events via WebSocket..."
+                : "First search for kind 32267 events via WebSocket...";
+
+            const sevenDaysAgo = Math.floor(Date.now() / 1000) - SEVEN_DAYS_SEC;
+            const sinceTimestamp = (isUpdate && latestSeenTimestamp)
+                ? Math.max(sevenDaysAgo, latestSeenTimestamp)
+                : sevenDaysAgo;
+
+            if (!isUpdate) {
+                eventsStore.clear();
+                latestSeenTimestamp = null;
+            }
+
+            const filter = {
+                kinds: [APP_KIND],
+                since: sinceTimestamp,
+                limit: 150
+            };
+
+            if (authorHex) {
+                filter.authors = [authorHex];
+            }
+
+            const fetchedEvents = await queryWebSocketRelays(filter);
+
+            let newCount = 0;
+            for (const ev of fetchedEvents) {
+                if (!ev || !ev.id || ev.created_at < sevenDaysAgo) continue;
+                if (!eventsStore.has(ev.id)) {
+                    newCount++;
+                }
+                eventsStore.set(ev.id, ev);
+                if (!latestSeenTimestamp || ev.created_at > latestSeenTimestamp) {
+                    latestSeenTimestamp = ev.created_at;
+                }
+            }
+
+            rebuildFTagIndex();
+
+            const allEvents = Array.from(eventsStore.values());
+            await updatequadro(allEvents);
+            detectedCatalogHex = await detectZapstoreCatalogPubkey(allEvents);
+
+            const catalogHintEl = document.getElementById('catalogKeyHint');
+            if (detectedCatalogHex && catalogHintEl) {
+                try {
+                    const catNpub = nip19.npubEncode(detectedCatalogHex);
+                    catalogHintEl.innerText = `Catalog signer: ${catNpub.substring(0, 12)}...${catNpub.slice(-6)}`;
+                } catch (_) {}
+            }
+
+            const visibleEvents = applyFiltersAndRender();
+
+            loadingEl.classList.add('hidden');
+            statusEl.innerText = isUpdate
+                ? `Update completed: +${newCount} new events (total: ${eventsStore.size}, visible: ${visibleEvents.length}, no tag f: ${noFTagCountTotal}).`
+                : `First search completed: ${eventsStore.size} events (visible: ${visibleEvents.length}, no tag f: ${noFTagCountTotal}).`;
+        }
+
+        async function updatequadro(events) {
+            const container = document.getElementById('authorsBarContainer');
+            container.innerHTML = '';
+
+            const activePubkeys = [...new Set(events.map(ev => ev.pubkey))];
+            if (activePubkeys.length === 0) return;
+
+            const missingPubkeys = [];
+            const authorDataMap = new Map();
+
+            activePubkeys.forEach(pubkey => {
+                let profile = null;
+                if (typeof getProfileFromCache === 'function') {
+                    profile = getProfileFromCache(pubkey);
+                }
+                if (profile) {
+                    authorDataMap.set(pubkey, profile);
+                } else {
+                    missingPubkeys.push(pubkey);
+                }
+            });
+
+            if (missingPubkeys.length > 0) {
+                try {
+                    const metadataEvents = await pool.querySync(activeRelays, {
+                        authors: missingPubkeys,
+                        kinds: [0]
+                    });
+
+                    metadataEvents.forEach(ev => {
+                        try {
+                            const profileContent = JSON.parse(ev.content);
+                            authorDataMap.set(ev.pubkey, profileContent);
+                            if (typeof saveProfileToCache === 'function') {
+                                saveProfileToCache(ev.pubkey, profileContent);
+                            } else if (typeof setProfileCache === 'function') {
+                                setProfileCache(ev.pubkey, profileContent);
+                            }
+                        } catch (_) {}
+                    });
+                } catch (e) {
+                    console.warn("Errore recupero profili kind 0:", e);
+                }
+            }
+
+            activePubkeys.forEach(pubkey => {
+                let npub = '';
+                try { npub = nip19.npubEncode(pubkey); } catch (_) {}
+                const fallbackUrl = `https://api.dicebear.com/7.x/identicon/svg?seed=${pubkey}`;
+                const profile = authorDataMap.get(pubkey);
+                const name = profile
+                    ? (profile.name || profile.display_name || (npub ? npub.substring(0, 8) + '...' : 'Anon'))
+                    : (npub ? npub.substring(0, 8) + '...' : 'Anon');
+                const picture = profile && profile.picture ? profile.picture : fallbackUrl;
+                const count = events.filter(ev => ev.pubkey === pubkey).length;
+
+                const itemHtml = `
+                    <div class="flex flex-col items-center cursor-pointer shrink-0 group" onclick="scrollToAuthor('${pubkey}')" title="${escapeHtml(name)} (${count} app)">
+                        <div class="w-14 h-14 rounded-full p-[2px] bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 transition-transform group-hover:scale-105">
+                            <img src="${picture}" alt="${escapeHtml(name)}" onerror="this.onerror=null; this.src='${fallbackUrl}';" class="w-full h-full rounded-full object-cover bg-gray-900 border-2 border-gray-900">
+                        </div>
+                        <span class="text-xs text-gray-300 mt-1.5 max-w-[76px] truncate text-center">${escapeHtml(name)}</span>
+                    </div>
+                `;
+                container.innerHTML += itemHtml;
+            });
+        }
+
+        window.scrollToAuthor = function(pubkey) {
+            const authorEvents = Array.from(eventsStore.values()).filter(ev => ev.pubkey === pubkey);
+            const hasOnlyNoFTag = authorEvents.length > 0 && authorEvents.every(ev => getAllFTags(ev).length === 0);
+
+            if (hasOnlyNoFTag) {
+                switchTab('noftag');
+            } else if (detectedCatalogHex && pubkey.toLowerCase() === detectedCatalogHex) {
+                switchTab('catalog');
+            } else {
+                switchTab('dev');
+            }
+
+            const gridMap = {
+                catalog: document.getElementById('gridCatalogApps'),
+                dev: document.getElementById('gridDevApps'),
+                noftag: document.getElementById('gridNoFTagApps')
+            };
+
+            const activeGrid = gridMap[currentTab];
+            if (!activeGrid) return;
+
+            const cards = activeGrid.querySelectorAll('[data-pubkey]');
+            let foundFirst = false;
+
+            cards.forEach(card => {
+                if (card.getAttribute('data-pubkey') === pubkey) {
+                    if (!foundFirst) {
+                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        foundFirst = true;
+                    }
+                    card.classList.add('ring-2', 'ring-purple-400');
+                    setTimeout(() => card.classList.remove('ring-2', 'ring-purple-400'), 2000);
+                }
+            });
+        };
+
+        function renderAppsGrid(containerId, events, emptyMessage, signerType) {
+            const grid = document.getElementById(containerId);
+            grid.innerHTML = '';
+
+            if (events.length === 0) {
+                grid.innerHTML = `<p class="text-gray-400 text-center py-12 col-span-full">${emptyMessage}</p>`;
+                return;
+            }
+
+            events.forEach(event => {
+                let npub = '';
+                let profileLink = '#';
+                try {
+                    npub = nip19.npubEncode(event.pubkey);
+                    profileLink = `profile.html?npub=${npub}`;
+                } catch (_) {}
+
+                let nevent = '';
+                let noteLink = '#';
+                try {
+                    nevent = nip19.neventEncode({ id: event.id, relays: activeRelays });
+                    noteLink = `note.html?nevent=${nevent}`;
+                } catch (_) {}
+
+                const meta = parseAppMetadata(event);
+                let naddrButton = '';
+                if (meta.dTag) {
+                    try {
+                        const naddr = nip19.naddrEncode({
+                            kind: APP_KIND,
+                            pubkey: event.pubkey,
+                            identifier: meta.dTag,
+                            relays: activeRelays
+                        });
+                        naddrButton = `
+                            <a href="store_app.html?naddr=${naddr}" target="_blank" rel="noopener noreferrer" class="text-[11px] border border-purple-700/70 bg-purple-950/40 hover:bg-purple-900/60 text-purple-300 px-2 py-1 rounded-md transition-colors font-mono">
+                                📦 naddr
+                            </a>
+                        `;
+                    } catch (_) {}
+                }
+
+                let signerBadge = '';
+                if (signerType === 'catalog') {
+                    signerBadge = `<span class="text-[10px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-700/60 px-1.5 py-0.5 rounded shrink-0">🏛️ Catalog</span>`;
+                } else if (signerType === 'noftag') {
+                    const isCatalog = detectedCatalogHex && event.pubkey.toLowerCase() === detectedCatalogHex;
+                    signerBadge = isCatalog
+                        ? `<span class="text-[10px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-700/60 px-1.5 py-0.5 rounded shrink-0">🏛️ No f</span>`
+                        : `<span class="text-[10px] font-semibold bg-rose-950/80 text-rose-300 border border-rose-700/60 px-1.5 py-0.5 rounded shrink-0">⚠️ No f</span>`;
+                } else {
+                    signerBadge = `<span class="text-[10px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 px-1.5 py-0.5 rounded shrink-0">✓ Dev</span>`;
+                }
+
+                const fBadgesHtml = meta.fTags.length > 0
+                    ? `<div class="flex flex-wrap gap-1 mb-3">${meta.fTags.map(f => `<span class="text-[10px] font-mono bg-gray-900 text-purple-300 border border-gray-700 px-1.5 py-0.5 rounded">f:${escapeHtml(f)}</span>`).join('')}</div>`
+                    : `<div class="flex flex-wrap gap-1 mb-3"><span class="text-[10px] font-mono bg-amber-950/40 text-amber-300/90 border border-amber-800/50 px-1.5 py-0.5 rounded">no tag f</span></div>`;
+
+                const shortPub = npub ? `${npub.substring(0, 8)}...${npub.slice(-4)}` : 'anon';
+                const profile = typeof getProfileFromCache === 'function' ? getProfileFromCache(event.pubkey) : null;
+                const nickname = profile ? (profile.name || profile.display_name || shortPub) : shortPub;
+                const dateStr = new Date(event.created_at * 1000).toLocaleString(undefined);
+                const fallbackIcon = `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(meta.dTag || event.id)}`;
+                const cleanSummary = escapeHtml(meta.appSummary);
+
+                const card = `
+                    <article data-pubkey="${event.pubkey}" class="bg-gray-800 border border-gray-700 hover:border-purple-500/60 p-4 rounded-xl shadow-md transition-all flex flex-col justify-between h-full">
+                        <div>
+                            <div class="flex items-start gap-3 mb-3">
+                                <img
+                                    src="${meta.appIcon || fallbackIcon}"
+                                    alt="${escapeHtml(meta.appName)}"
+                                    onerror="this.onerror=null; this.src='${fallbackIcon}';"
+                                    class="w-12 h-12 rounded-xl object-cover bg-gray-900 border border-gray-700 shrink-0"
+                                >
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-1.5">
+                                        <h3 class="text-sm font-bold text-gray-100 truncate" title="${escapeHtml(meta.appName)}">
+                                            ${escapeHtml(meta.appName)}
+                                        </h3>
+                                        ${signerBadge}
+                                    </div>
+                                    ${meta.dTag ? `
+                                        <p class="text-[11px] font-mono text-purple-300/90 truncate mt-0.5" title="${escapeHtml(meta.dTag)}">
+                                            ${escapeHtml(meta.dTag)}
+                                        </p>
+                                    ` : ''}
+                                    <a href="${profileLink}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-gray-400 hover:text-purple-300 font-mono truncate block mt-1">
+                                        👤 ${escapeHtml(nickname)}
+                                    </a>
+                                </div>
+                            </div>
+
+                            ${fBadgesHtml}
+
+                            <p class="text-xs text-gray-300 leading-relaxed line-clamp-3 mb-4">
+                                ${cleanSummary || '<span class="text-gray-500 italic">Nessuna descrizione.</span>'}
+                            </p>
+                        </div>
+
+                        <div class="pt-3 border-t border-gray-700/70 flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-gray-500">${dateStr}</span>
+                            <div class="flex items-center gap-1.5">
+                                ${naddrButton}
+                                <a href="${noteLink}" target="_blank" rel="noopener noreferrer" class="text-[11px] border border-gray-700 hover:bg-gray-700 text-gray-300 px-2 py-1 rounded-md transition-colors font-mono">
+                                    note
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                `;
+                grid.innerHTML += card;
+            });
+        }
+
+        document.getElementById('initialSearchBtn').addEventListener('click', () => runSearch({ isUpdate: false }));
+        document.getElementById('updateBtn').addEventListener('click', () => runSearch({ isUpdate: true }));
+
+        document.getElementById('searchQuery').addEventListener('input', applyFiltersAndRender);
+        document.getElementById('fTagFilter').addEventListener('change', applyFiltersAndRender);
+
+        document.getElementById('searchForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            runSearch({ isUpdate: false });
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            document.getElementById('searchQuery').value = '';
+            document.getElementById('npubFilter').value = '';
+            document.getElementById('fTagFilter').value = '';
+            applyFiltersAndRender();
+        });
+    </script>
+</body>
+</html>

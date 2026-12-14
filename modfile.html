@@ -135,6 +135,35 @@
                     return;
                 }
 
+                if (targetEvent.kind === 30402) {
+                    const targetUrl = new URL('marketplace.html', window.location.href);
+                    const currentParams = new URLSearchParams(window.location.search);
+                    for (const [key, value] of currentParams.entries()) {
+                        targetUrl.searchParams.set(key, value);
+                    }
+                    if (!targetUrl.searchParams.get('naddr') && !targetUrl.searchParams.get('nevent') && !targetUrl.searchParams.get('id')) {
+                        targetUrl.searchParams.set('id', targetEvent.id);
+                    }
+                    window.location.replace(targetUrl.toString());
+                    return;
+                }
+
+                if (targetEvent.kind === 32267) {
+                    const targetUrl = new URL('store_app.html', window.location.href);
+                    const currentParams = new URLSearchParams(window.location.search);
+
+                    for (const [key, value] of currentParams.entries()) {
+                        targetUrl.searchParams.set(key, value);
+                    }
+                
+                    if (!targetUrl.searchParams.get('naddr') && !targetUrl.searchParams.get('nevent') && !targetUrl.searchParams.get('id')) {
+                        targetUrl.searchParams.set('id', targetEvent.id);
+                    }
+                
+                    window.location.replace(targetUrl.toString());
+                    return;
+                }
+
                 if (targetEvent.kind === 30023) {
                     document.getElementById('feedTitle').innerText = extractTagValue(targetEvent, 'title') || "Article";
                     document.getElementById('statusText').innerText = extractTagValue(targetEvent, 'summary') || "Long-Form Content";
