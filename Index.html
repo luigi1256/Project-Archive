@@ -6,312 +6,348 @@
     <title>Archive / Home</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="icon" type="image/png" href="logo.png">
-<style>
-    :root {                                     
-         --bg-main: #0f172a;                                   
-         --bg-card: #1e293b;                                   
-         --bg-hover: #334155;                                  
-         --text-main: #f8fafc;                                 
-         --text-muted: #94a3b8;                                
-         --accent: #a855f7;                                    
-         --font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-    }                                                                   
-    
-    body {
-        font-family: var(--font);
-    }
+    <style>
+        :root {
+            --bg-main: #f8fafc;
+            --bg-card: #aa9191;
+            --bg-hover: #f3e8ff;
+            --text-main: #0f172a;
+            --text-muted: #2a4872;
+            --accent: #b096c7;
+            --font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        }
 
-    .archive-card {
-         background-color: var(--bg-card);                                   
-         border: 1px solid rgba(255, 255, 255, 0.06);                 
-         border-radius: 14px;                                    
-         transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    }                                                           
-    
-    .archive-card:hover {                                    
-         background-color: var(--bg-hover);                                   
-         border-color: rgba(168, 85, 247, 0.4);                                   
-         transform: translateY(-2px);                                   
-         box-shadow: 0 8px 24px rgba(168, 85, 247, 0.12);                 
-    }                                   
+        body {
+            font-family: var(--font);
+        }
 
-    .page-cards-list {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
+        .archive-card {
+            background-color: var(--bg-card);
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            transition: all 0.2s ease;
+        }
 
-    .page-card-row {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 12px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        background: rgba(30, 41, 59, 0.5);
-        text-decoration: none;
-        color: inherit;
-        transition: all 0.25s ease;
-    }
+        .archive-card:hover {
+            background-color: var(--bg-hover);
+            border-color: #c084fc;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(126, 34, 206, 0.08);
+        }
 
-    .page-card-row:hover {
-        border-color: rgba(168, 85, 247, 0.4);
-        background: rgba(30, 41, 59, 0.9);
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-    }
+        .page-cards-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
 
-    .page-card-row img {
-        width: 110px;
-        height: 70px;
-        object-fit: cover;
-        border-radius: 8px;
-        flex-shrink: 0;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-    }
+        .page-card-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.2s ease;
+        }
 
-    .page-card-info {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 4px;
-        min-width: 0; 
-        flex-grow: 1;
-        padding-right: 4px;
-    }
+        .page-card-row:hover {
+            border-color: #c084fc;
+            background: #faf5ff;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+        }
 
-    .page-card-info .caption-title {
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: #f3f4f6;
-        transition: color 0.2s ease;
-    }
+        .page-card-row img {
+            width: 110px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 8px;
+            flex-shrink: 0;
+            border: 1px solid #e2e8f0;
+        }
 
-    .page-card-row:hover .caption-title {
-        color: #d8b4fe; 
-    }
+        .page-card-info {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 3px;
+            min-width: 0;
+            flex-grow: 1;
+            padding-right: 4px;
+        }
 
-    .page-card-info .caption-desc {
-        font-size: 0.8rem;
-        color: #94a3b8;
-        line-height: 1.4;
-    }
-</style>    
+        .page-card-info .caption-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #0f172a;
+            transition: color 0.2s ease;
+        }
+
+        .page-card-row:hover .caption-title {
+            color: #6b21a8;
+        }
+
+        .page-card-info .caption-desc {
+            font-size: 0.82rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
+        .tab-btn[aria-selected="true"] {
+            background-color: #7e22ce;
+            color: #ffffff;
+            border-color: #7e22ce;
+            box-shadow: 0 4px 12px rgba(126, 34, 206, 0.2);
+        }
+    </style>
 </head>
-<body class="bg-slate-950 text-gray-100 min-h-screen font-sans flex flex-col justify-between p-4 sm:p-6 lg:p-8">
+<body class="bg-slate-50 text-slate-900 min-h-screen font-sans flex flex-col justify-between p-4 sm:p-6 lg:p-10">
 
-    
-    <div class="w-full max-w-7xl 2xl:max-w-[1400px] mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start py-6">
-        
-        <div class="lg:col-span-6 flex flex-col gap-6">
-            <div class="text-left">
-                <h1 class="text-4xl sm:text-5xl font-extrabold text-purple-400 mb-3 tracking-tight">Project-lost Archive</h1>
-                <p class="text-gray-400 text-base sm:text-lg font-normal leading-relaxed">
-                    Explore the network’s content, resources, and historical archives.
-                </p>
-            </div>
+    <main class="w-full max-w-4xl mx-auto flex flex-col gap-8 py-4">
 
-            <div class="flex flex-col gap-3.5">
-                <a href="resource_hub.html" class="page-card-row !bg-slate-900/60">
-                    <span class="text-2xl p-2 bg-purple-500/10 rounded-xl">📚</span> 
+        <!-- Header centrato -->
+        <header class="text-center max-w-2xl mx-auto">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-purple-700 mb-3 tracking-tight">Project-lost Archive</h1>
+            <p class="text-slate-600 text-base sm:text-lg font-normal leading-relaxed">
+                Explore the network’s content, resources, and historical archives.
+            </p>
+        </header>
+
+        <!-- Tab bar -->
+        <div role="tablist" aria-label="Archive sections" class="flex flex-wrap items-center justify-center gap-2 bg-white border border-slate-200/90 rounded-2xl p-2 shadow-sm">
+            <button
+                id="tab-navigation"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-navigation"
+                data-tab="navigation"
+                class="tab-btn px-4 py-2.5 rounded-xl border border-transparent text-sm font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-800 transition cursor-pointer flex items-center gap-2"
+            >
+                <span aria-hidden="true">🧭</span>
+                <span>Navigation</span>
+            </button>
+
+            <button
+                id="tab-featured"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-featured"
+                data-tab="featured"
+                class="tab-btn px-4 py-2.5 rounded-xl border border-transparent text-sm font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-800 transition cursor-pointer flex items-center gap-2"
+            >
+                <span aria-hidden="true">✨</span>
+                <span>Featured Pages</span>
+            </button>
+
+            <button
+                id="tab-archive"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-archive"
+                data-tab="archive"
+                class="tab-btn px-4 py-2.5 rounded-xl border border-transparent text-sm font-semibold text-slate-700 hover:bg-purple-50 hover:text-purple-800 transition cursor-pointer flex items-center gap-2"
+            >
+                <span aria-hidden="true">📁</span>
+                <span>Archive Index</span>
+            </button>
+        </div>
+
+        <section id="panel-navigation" role="tabpanel" aria-labelledby="tab-navigation" class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-sm">
+            <h2 class="font-bold text-xs mb-4 text-purple-700 uppercase tracking-widest flex items-center gap-2">
+                <span aria-hidden="true">🧭</span>
+                <span>Navigation</span>
+            </h2>
+
+            <nav aria-label="Primary sections" class="flex flex-col gap-3">
+                <a href="resource_hub.html" class="page-card-row">
+                    <span aria-hidden="true" class="text-2xl p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">📚</span>
                     <div class="page-card-info">
                         <span class="caption-title text-base">Explore the resources</span>
                         <span class="caption-desc">Access main guides, tools, and shared files.</span>
                     </div>
-                    <span class="text-gray-500 pr-2 transition group-hover:text-purple-400">→</span>
+                    <span aria-hidden="true" class="text-slate-400 pr-1">→</span>
                 </a>
 
-                <a href="#archive-months" class="page-card-row !bg-slate-900/60">
-                    <span class="text-2xl p-2 bg-purple-500/10 rounded-xl">🗓️</span> 
+                <a href="#archive-months" data-open-tab="archive" class="page-card-row">
+                    <span aria-hidden="true" class="text-2xl p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">🗓️</span>
                     <div class="page-card-info">
                         <span class="caption-title text-base">Archive by Month</span>
                         <span class="caption-desc">Browse historical posts and records chronologically.</span>
                     </div>
-                    <span class="text-gray-500 pr-2">↓</span>
+                    <span aria-hidden="true" class="text-slate-400 pr-1">→</span>
                 </a>
 
-                <a href="https://formstr.app/f/naddr1qvzqqqr4mqpzqgfcew29une34vg0vm5ccwr7gpj5nzcmfx7dwc5ndl58lp3khj2xqyg8wumn8ghj7mn0wd68ytnddakj7qqx09vh25mxfs0msp0p#nkeys1qqrhv6t9wa9k27gpgq6xvvp4xgcr2dm9v5mxxepj8y6nyvpjx9nxge33vcuxxctzvgenwdmpxajkvcfhv5ckxwp5v9jnsdtxxeskgvnzxc6nzenyxcekxcehlfkgrf" target="_blank" rel="noopener noreferrer" class="page-card-row !bg-slate-900/60">
-                    <span class="text-2xl p-2 bg-purple-500/10 rounded-xl">✉️</span> 
-                    <div class="page-card-info">
-                        <span class="caption-title text-base">Feedback Form</span>
-                        <span class="caption-desc">Share your thoughts or report issues.</span>
-                    </div>
-                    <span class="text-gray-500 pr-2">🔗</span>
-                </a>
-
-                <a href="profile.html?npub=npub1ty3ftnetpxnlj42lgwkmwdxta69gfm5f9mfljvmwdgymvsf6pkuswhxq4p" class="page-card-row !bg-slate-900/60">
-                    <span class="text-2xl p-2 bg-purple-500/10 rounded-xl">💡</span> 
+                <a href="profile.html?npub=npub1ty3ftnetpxnlj42lgwkmwdxta69gfm5f9mfljvmwdgymvsf6pkuswhxq4p" class="page-card-row">
+                    <span aria-hidden="true" class="text-2xl p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">💡</span>
                     <div class="page-card-info">
                         <span class="caption-title text-base">Profile Page</span>
                         <span class="caption-desc">Learn more about the project creator.</span>
                     </div>
-                    <span class="text-gray-500 pr-2">→</span>
+                    <span aria-hidden="true" class="text-slate-400 pr-1">→</span>
                 </a>
-                
-                <a href="https://mastodon.uno/@il_Lost_" class="page-card-row !bg-slate-900/60">
-                    <span class="text-2xl p-2 bg-purple-500/10 rounded-xl">🐘</span> 
+
+                <a href="./2026/NIPs/index.html" target="_blank" rel="noopener noreferrer" title="Quick index app for kind Nostr and NIP" class="page-card-row">
+                    <span aria-hidden="true" class="text-2xl p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">🗂️</span>
                     <div class="page-card-info">
-                        <span class="caption-title text-base">Mastodon Profile</span>
-                        <span class="caption-desc">Connect and follow on the fediverse.</span>
-                    </div>                                                                  
-                    <span class="text-gray-500 pr-2">🔗</span>    
+                        <span class="caption-title text-base">App per Kind / NIP</span>
+                        <span class="caption-desc">Short reference list of apps grouped by event kind and NIP.</span>
+                    </div>
+                    <span aria-hidden="true" class="text-slate-400 pr-1">↗</span>
+                </a>
+
+                <a href="Start_pack_sign.html" class="page-card-row">
+                    <span aria-hidden="true" class="text-2xl p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">🖼️</span>
+                    <div class="page-card-info">
+                        <span class="caption-title text-base">Starter Pack</span>
+                        <span class="caption-desc">Curated starter packs and signing tools.</span>
+                    </div>
+                    <span aria-hidden="true" class="text-slate-400 pr-1">→</span>
+                </a>
+
+                <a href="store_feed.html" title="App Catalog (kind 32267)" class="page-card-row">
+                    <span aria-hidden="true" class="text-2xl p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">📦</span>
+                    <div class="page-card-info">
+                        <span class="caption-title text-base">Apps</span>
+                        <span class="caption-desc">Zapstore catalog feed for kind 32267 applications.</span>
+                    </div>
+                    <span aria-hidden="true" class="text-slate-400 pr-1">→</span>
+                </a>
+            </nav>
+        </section>
+
+        <section id="panel-featured" role="tabpanel" aria-labelledby="tab-featured" hidden class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-sm">
+            <h2 class="font-bold text-xs mb-4 text-purple-700 uppercase tracking-widest flex items-center gap-2">
+                <span aria-hidden="true">✨</span>
+                <span>Featured Pages</span>
+            </h2>
+
+            <div class="page-cards-list">
+                <a href="Search.html" class="page-card-row">
+                    <img src="https://placehold.co/240x150/f1f5f9/334155?text=Search" alt="Site Search">
+                    <div class="page-card-info">
+                        <span class="caption-title">Site Search</span>
+                        <span class="caption-desc">Find articles, notes, and specific pages across the website.</span>
+                    </div>
+                </a>
+
+                <a href="Search_media/Search_media.html" class="page-card-row">
+                    <img src="https://placehold.co/240x150/f1f5f9/334155?text=Media" alt="Media Tracker">
+                    <div class="page-card-info">
+                        <span class="caption-title">Media Archive & Tracker</span>
+                        <span class="caption-desc">Browse and keep track of links other media.</span>
+                    </div>
+                </a>
+
+                <a href="shashin.html" class="page-card-row">
+                    <img src="https://placehold.co/240x150/f1f5f9/334155?text=Shashin" alt="Shashin Gallery">
+                    <div class="page-card-info">
+                        <span class="caption-title">Shashin & Photo Gallery</span>
+                        <span class="caption-desc">Explore personal photography, video, audio, and visual collections.</span>
+                    </div>
+                </a>
+
+                <a href="Search_media/Player_Sound.html" class="page-card-row">
+                    <img src="https://placehold.co/240x150/f1f5f9/334155?text=Podzone" alt="Podzone Audio Player">
+                    <div class="page-card-info">
+                        <span class="caption-title">Podzone Audio Player</span>
+                        <span class="caption-desc">Listen to curated music tracks.</span>
+                    </div>
                 </a>
             </div>
+        </section>
 
-            <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 shadow-xl backdrop-blur-sm">
-                <h3 class="font-bold text-xs mb-3 text-purple-300 uppercase tracking-widest flex items-center gap-2">
-                    <span>⚡</span> Quick Shortcuts
-                </h3>
-                <div class="grid grid-cols-2 gap-2.5 text-sm">
-                    <a href="./2026/NIPs/index.html" target="_blank" class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-800 hover:border-purple-500/50 hover:bg-slate-800 text-gray-300 hover:text-purple-300 transition flex items-center gap-2.5">
-                        <span>📄</span> APP-NIPs
-                    </a>
-                    <a href="Start_pack_sign.html" class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-800 hover:border-purple-500/50 hover:bg-slate-800 text-gray-300 hover:text-purple-300 transition flex items-center gap-2.5">
-                        <span>🖼️</span> Starter Pack
-                    </a>
-                    <a href="Shashin_profile.html" class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-800 hover:border-purple-500/50 hover:bg-slate-800 text-gray-300 hover:text-purple-300 transition flex items-center gap-2.5">
-                        <span>👤</span> Profile Media (empty)
-                    </a>
-                    <a href="https://klearsky.pages.dev/" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-800 hover:border-purple-500/50 hover:bg-slate-800 text-gray-300 hover:text-purple-300 transition flex items-center gap-2.5">
-                        <span>🌐</span> Klearsky 
-                    </a>
+        <section id="panel-archive" role="tabpanel" aria-labelledby="tab-archive" class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-sm" hidden>
+            <div id="archive-months" class="flex items-center justify-between gap-4 mb-3 border-b border-slate-200 pb-3">
+                <h2 class="text-lg font-bold text-slate-900 m-0 flex items-center gap-2">
+                    <span aria-hidden="true">📁</span>
+                    <span>Archive Index</span>
+                </h2>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <label for="select-anno" class="text-xs font-medium text-slate-600">Year:</label>
+                    <select id="select-anno" onchange="aggiornaAnno()" class="bg-slate-100 text-slate-900 border border-slate-300 rounded-xl px-3 py-1.5 font-medium focus:outline-none focus:border-purple-600 transition cursor-pointer text-sm">
+                        <option value="2025">2025</option>
+                        <option value="2026" selected>2026</option>
+                        <option value="2027">2027</option>
+                    </select>
                 </div>
             </div>
 
-        </div>  
-                             
-     
-        <div class="lg:col-span-6 flex flex-col gap-8">
-            
-            <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl backdrop-blur-sm">
-                <h3 class="font-bold text-sm mb-4 text-purple-300 uppercase tracking-widest flex items-center gap-2">
-                    <span>✨</span> Featured Pages
-                </h3>
-                
-                <div class="page-cards-list">
-                    <a href="Search.html" class="page-card-row">
-                        <img src="https://placehold.co/240x150/1e293b/ffffff?text=Search" alt="Site Search">
-                        <div class="page-card-info">
-                            <span class="caption-title">Site Search</span>
-                            <span class="caption-desc">Find articles, notes, and specific pages across the website.</span>
-                        </div>
-                    </a>
+            <p class="text-slate-600 text-sm mb-4 font-normal">
+                Click on a month to open a list of monthly links and then scroll with the arrows.
+            </p>
 
-                    <a href="Search_media/Search_media.html" class="page-card-row">
-                        <img src="https://placehold.co/240x150/1e293b/ffffff?text=Media" alt="Media Tracker">
-                        <div class="page-card-info">
-                            <span class="caption-title">Media Archive & Tracker</span>
-                            <span class="caption-desc">Browse and keep track of links other media.</span>
-                        </div>
-                    </a>
-
-                    <a href="shashin.html" class="page-card-row">
-                        <img src="https://placehold.co/240x150/1e293b/ffffff?text=Shashin" alt="Shashin Gallery">
-                        <div class="page-card-info">
-                            <span class="caption-title">Shashin & Photo Gallery</span>
-                            <span class="caption-desc">Explore personal photography, video, audio, and visual collections.</span>
-                        </div>
-                    </a>
-
-                    <a href="Search_media/Player_Sound.html" class="page-card-row">
-                        <img src="https://placehold.co/240x150/1e293b/ffffff?text=Podzone" alt="Podzone Audio Player">
-                        <div class="page-card-info">
-                            <span class="caption-title">Podzone Audio Player</span>
-                            <span class="caption-desc">Listen to curated music tracks.</span>
-                        </div>
-                    </a>
-                </div>
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('Jan')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">01</span>
+                    <span class="text-sm font-semibold text-slate-800">Jan</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('February')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">02</span>
+                    <span class="text-sm font-semibold text-slate-800">Feb</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('March')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">03</span>
+                    <span class="text-sm font-semibold text-slate-800">Mar</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('April')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">04</span>
+                    <span class="text-sm font-semibold text-slate-800">Apr</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('May')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">05</span>
+                    <span class="text-sm font-semibold text-slate-800">May</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('June')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">06</span>
+                    <span class="text-sm font-semibold text-slate-800">Jun</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('July')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">07</span>
+                    <span class="text-sm font-semibold text-slate-800">Jul</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('August')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">08</span>
+                    <span class="text-sm font-semibold text-slate-800">Aug</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('September')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">09</span>
+                    <span class="text-sm font-semibold text-slate-800">Sep</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('October')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">10</span>
+                    <span class="text-sm font-semibold text-slate-800">Oct</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('November')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">11</span>
+                    <span class="text-sm font-semibold text-slate-800">Nov</span>
+                </button>
+                <button type="button" class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('December')">
+                    <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider group-hover:scale-110 transition">12</span>
+                    <span class="text-sm font-semibold text-slate-800">Dec</span>
+                </button>
             </div>
+        </section>
 
-            <div id="archive-months" class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl backdrop-blur-sm">
-                
-                <div class="flex items-center justify-between gap-4 mb-3 border-b border-slate-800 pb-3">
-                    <h2 class="text-lg font-bold text-white m-0 flex items-center gap-2">
-                        <span>📁</span> 
-                        <span>Archive Index</span>
-                    </h2>
-                    
-                    <div class="flex items-center gap-2 shrink-0">
-                        <label for="select-anno" class="text-xs font-medium text-gray-400">Year:</label>
-                        <select id="select-anno" onchange="aggiornaAnno()" class="bg-slate-800 text-white border border-slate-700 rounded-xl px-3 py-1.5 font-medium focus:outline-none focus:border-purple-500 transition cursor-pointer text-sm">
-                            <option value="2025">2025</option>
-                            <option value="2026" selected>2026</option>
-                            <option value="2027">2027</option>
-                        </select>
-                    </div>
-                </div>
+    </main>
 
-                <p class="text-gray-400 text-sm mb-4 font-normal">
-                    Click on a month to open a list of monthly links and then scroll with the arrows.
-                </p>
-                
-                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('Jan')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">01</span>
-                        <span class="text-sm font-semibold text-gray-200">Jan</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('February')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">02</span>
-                        <span class="text-sm font-semibold text-gray-200">Feb</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('March')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">03</span>
-                        <span class="text-sm font-semibold text-gray-200">Mar</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('April')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">04</span>
-                        <span class="text-sm font-semibold text-gray-200">Apr</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('May')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">05</span>
-                        <span class="text-sm font-semibold text-gray-200">May</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('June')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">06</span>
-                        <span class="text-sm font-semibold text-gray-200">Jun</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('July')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">07</span>
-                        <span class="text-sm font-semibold text-gray-200">Jul</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('August')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">08</span>
-                        <span class="text-sm font-semibold text-gray-200">Aug</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('September')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">09</span>
-                        <span class="text-sm font-semibold text-gray-200">Sep</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('October')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">10</span>
-                        <span class="text-sm font-semibold text-gray-200">Oct</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center gap-1 cursor-pointer group" onclick="apriFileMese('November')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">11</span>
-                        <span class="text-sm font-semibold text-gray-200">Nov</span>
-                    </button>
-                    <button class="archive-card p-3 flex flex-col items-center justify-center grade-card cursor-pointer group" onclick="apriFileMese('December')">
-                        <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider group-hover:scale-110 transition">12</span>
-                        <span class="text-sm font-semibold text-gray-200">Dec</span>
-                    </button>
-                </div>
-            </div>
-
-        </div>
-    </div>
-            
-    
-    <footer class="w-full max-w-7xl 2xl:max-w-[1400px] mx-auto mt-16 pt-6 pb-8 border-t border-slate-800/80 text-xs sm:text-sm text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-4">
-        
-        <div class="flex items-center gap-2 text-gray-400">
-            <span>🌌</span>
-            <span class="font-semibold text-gray-300">Project-lost Archive</span>
+    <footer class="w-full max-w-4xl mx-auto mt-12 pt-6 pb-4 border-t border-slate-200 text-xs sm:text-sm text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-slate-600">
+            <span aria-hidden="true">🌌</span>
+            <span class="font-semibold text-slate-800">Project-lost Archive</span>
             <span>— Decentralized & historical project records.</span>
         </div>
 
-        <div class="flex items-center gap-4 text-xs text-gray-500">
+        <div class="flex items-center gap-4 text-xs text-slate-500">
             <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
+                <span class="w-2 h-2 rounded-full bg-purple-600 animate-pulse"></span>
                 System v2: In Progress
             </span>
             <span>•</span>
@@ -319,18 +355,60 @@
         </div>
     </footer>
 
-    <script> 
-        let annoSelezionato = "2026";                                                                                                                                                                                                                           
-            
-        function aggiornaAnno() {                                                                                                                                                                                                               
-            const select = document.getElementById("select-anno");                                                                                                                                                                              
-            annoSelezionato = select.value;                                                                                                                                                                                                     
-        }                                                                                                                                                                                                                                       
-            
-        function apriFileMese(mese) {                                                                                                                                                                                                           
-            const percorsoDestinazione = annoSelezionato + "/" + mese + "/index.html";                                                                                                                                                          
-            window.location.href = percorsoDestinazione;                                                                                                                                                                                        
-        }                                                                                                                                                                                                                                       
-    </script> 
+    <script>
+        let annoSelezionato = "2026";
+
+        function aggiornaAnno() {
+            const select = document.getElementById("select-anno");
+            annoSelezionato = select.value;
+        }
+
+        function apriFileMese(mese) {
+            const percorsoDestinazione = annoSelezionato + "/" + mese + "/index.html";
+            window.location.href = percorsoDestinazione;
+        }
+
+        const tabButtons = document.querySelectorAll(".tab-btn");
+        const tabPanels = {
+            navigation: document.getElementById("panel-navigation"),
+            featured: document.getElementById("panel-featured"),
+            archive: document.getElementById("panel-archive")
+        };
+
+        function activateTab(tabName, updateHash = true) {
+            if (!tabPanels[tabName]) return;
+
+            tabButtons.forEach((btn) => {
+                const isSelected = btn.dataset.tab === tabName;
+                btn.setAttribute("aria-selected", String(isSelected));
+            });
+
+            Object.entries(tabPanels).forEach(([key, panel]) => {
+                panel.hidden = key !== tabName;
+            });
+
+            if (updateHash) {
+                history.replaceState(null, "", "#" + tabName);
+            }
+        }
+
+        tabButtons.forEach((btn) => {
+            btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+        });
+
+        document.querySelectorAll("[data-open-tab]").forEach((link) => {
+            link.addEventListener("click", (event) => {
+                event.preventDefault();
+                activateTab(link.dataset.openTab);
+            });
+        });
+
+        const initialHash = window.location.hash.replace("#", "");
+        if (initialHash === "archive-months") {
+            activateTab("archive", false);
+        } else if (tabPanels[initialHash]) {
+            activateTab(initialHash, false);
+        }
+    </script>
 </body>
 </html>

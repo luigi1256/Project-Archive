@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nostr Bookmark Cleaner Hybrid (Kind 10003)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
+
+    <header class="max-w-5xl mx-auto pt-10 pb-6 px-4 text-center">
+        <h1 class="text-4xl md:text-5xl font-extrabold text-purple-400 mb-3">
+            Bookmark Cleaner Hybrid (Kind 10003)
+        </h1>
+        <p class="text-gray-400 text-base max-w-2xl mx-auto">
+            Supporta bookmark <strong>pubblici</strong>, <strong>privati criptati</strong> (NIP-44 / NIP-04) o <strong>misti</strong>. Filtra per <code class="text-purple-300">created_at</code> e ripubblica mantenendo la cifratura.
+        </p>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 pb-24 flex flex-col gap-6">
+
+        <!-- STEP 1: LOGIN NIP-07 -->
+        <section class="bg-gray-800 border border-gray-700 rounded-xl p-6 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-400">Step 1</span>
+                    <h2 class="text-xl font-bold text-gray-100">Accesso con estensione NIP-07</h2>
+                    <p id="userInfo" class="text-sm text-gray-400 mt-1">
+                        Non connesso. Per i bookmark privati serve un'estensione con supporto NIP-04 e/o NIP-44.
+                    </p>
+                </div>
+                <button id="loginBtn" class="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm rounded-lg transition shadow cursor-pointer">
+                    🔐 Login con NIP-07
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 2: CARICA & DECRITTA BOOKMARK -->
+        <section id="step2" class="bg-gray-800 border border-gray-700 rounded-xl p-6 shadow-lg opacity-50 pointer-events-none transition">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-400">Step 2</span>
+                    <h2 class="text-xl font-bold text-gray-100">Scarica, decritta e leggi le date</h2>
+                    <p id="fetchStatus" class="text-sm text-gray-400 mt-1">
+                        In attesa di accesso...
+                    </p>
+                </div>
+                <button id="fetchBookmarksBtn" class="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm rounded-lg transition shadow cursor-pointer">
+                    📥 Carica Kind 10003 (Pubblici + Privati)
+                </button>
+            </div>
+
+            <div id="progressWrap" class="hidden mt-3">
+                <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span id="progressLabel">Recupero note...</span>
+                    <span id="progressPct">0%</span>
+                </div>
+                <div class="w-full bg-gray-900 rounded-full h-2.5 overflow-hidden border border-gray-700">
+                    <div id="progressBar" class="bg-purple-500 h-2.5 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="statsBar" class="hidden grid grid-cols-2 md:grid-cols-5 gap-3 mt-5">
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-3">
+                    <p class="text-[11px] text-gray-400 uppercase">Pubblici ('e')</p>
+                    <p id="statPublic" class="text-2xl font-bold text-purple-300">0</p>
+                </div>
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-3">
+                    <p class="text-[11px] text-gray-400 uppercase">Privati decrittati</p>
+                    <p id="statPrivate" class="text-2xl font-bold text-amber-300">0</p>
+                </div>
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-3">
+                    <p class="text-[11px] text-gray-400 uppercase">Date trovate</p>
+                    <p id="statFound" class="text-2xl font-bold text-green-400">0</p>
+                </div>
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-3">
+                    <p class="text-[11px] text-gray-400 uppercase">Non trovate</p>
+                    <p id="statMissing" class="text-2xl font-bold text-yellow-400">0</p>
+                </div>
+                <div class="bg-gray-900 border border-gray-700 rounded-lg p-3">
+                    <p class="text-[11px] text-gray-400 uppercase">Formato rilevato</p>
+                    <p id="statCipher" class="text-sm font-bold text-blue-300 mt-2">nessuno</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: FILTRO TIMESTAMP -->
+        <section id="step3" class="bg-gray-800 border border-gray-700 rounded-xl p-6 shadow-lg opacity-50 pointer-events-none transition">
+            <span class="text-xs font-bold uppercase tracking-wider text-purple-400">Step 3</span>
+            <h2 class="text-xl font-bold text-gray-100 mb-1">Filtra per Timestamp (<code class="text-purple-300">created_at</code>)</h2>
+            <p class="text-sm text-gray-400 mb-5">
+                Verranno <strong>rimossi</strong> gli eventi con <code class="text-gray-300">created_at &lt; timestamp</code> secondo le regole qui sotto.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Timestamp Unix (secondi)</label>
+                    <input type="number" id="timestampInput" value="1770000000"
+                        class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono text-gray-100 focus:outline-none focus:border-purple-500">
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button type="button" data-ts="1770000000" class="preset-ts text-[11px] px-2 py-1 bg-gray-900 hover:bg-gray-700 border border-gray-700 rounded text-gray-300 cursor-pointer">
+                            1770000000 (Feb 2026)
+                        </button>
+                        <button type="button" data-ts="1780272000" class="preset-ts text-[11px] px-2 py-1 bg-gray-900 hover:bg-gray-700 border border-gray-700 rounded text-gray-300 cursor-pointer">
+                            1780272000 (1 Giu 2026)
+                        </button>
+                        <button type="button" id="setHalfBtn" class="text-[11px] px-2 py-1 bg-purple-950 hover:bg-purple-900 border border-purple-700 rounded text-purple-200 cursor-pointer">
+                            🎯 Taglia a metà (~50%)
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Data e ora locale</label>
+                    <input type="datetime-local" id="dateInput"
+                        class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100 focus:outline-none focus:border-purple-500">
+                    <p id="localTimePreview" class="text-xs text-purple-300 mt-2 font-medium"></p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-gray-900 border border-gray-700 rounded-lg p-4 mb-4 text-xs text-gray-300">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="keepMissingChk" checked class="accent-purple-500">
+                    Mantieni le note non trovate sui relay
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="protectPrivateChk" class="accent-amber-400">
+                    Non filtrare i privati (mantieni sempre tutti i privati)
+                </label>
+                <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800">
+                    <div class="flex gap-3">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="encryptMode" value="auto" checked class="accent-purple-500">
+                            Cifra privati: Auto (NIP-44 → NIP-04)
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="encryptMode" value="nip44" class="accent-purple-500">
+                            Forza NIP-44
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="encryptMode" value="nip04" class="accent-purple-500">
+                            Forza NIP-04
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-4 text-sm font-bold">
+                        <span class="text-green-400">✅ Mantieni: <span id="keepCount">0</span></span>
+                        <span class="text-red-400">🗑️ Rimuovi: <span id="removeCount">0</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="max-h-72 overflow-y-auto border border-gray-700 rounded-lg bg-gray-900">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-gray-800 text-gray-400 sticky top-0">
+                        <tr>
+                            <th class="p-2.5">Stato</th>
+                            <th class="p-2.5">Tipo</th>
+                            <th class="p-2.5">Timestamp</th>
+                            <th class="p-2.5">Ora Locale</th>
+                            <th class="p-2.5">Anteprima / ID</th>
+                        </tr>
+                    </thead>
+                    <tbody id="previewTableBody" class="divide-y divide-gray-800">
+                        <tr><td colspan="5" class="p-4 text-center text-gray-500">Nessun dato caricato.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- STEP 4: BACKUP & PUBBLICA -->
+        <section id="step4" class="bg-purple-950/40 border border-purple-700/70 rounded-xl p-6 shadow-lg opacity-50 pointer-events-none transition">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Step 4</span>
+                    <h2 class="text-xl font-bold text-purple-100">Backup &amp; Pubblica Kind 10003</h2>
+                    <p class="text-sm text-purple-200/80 mt-1">
+                        Salva il backup (grezzo + decrittato in chiaro sul tuo PC) prima di firmare e pubblicare.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="backupBtn" class="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-200 font-semibold text-xs rounded-lg transition cursor-pointer">
+                        💾 Backup JSON
+                    </button>
+                    <button id="publishBtn" class="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm rounded-lg transition shadow cursor-pointer">
+                        🚀 Firma &amp; Pubblica
+                    </button>
+                </div>
+            </div>
+            <p id="publishStatus" class="text-xs text-center mt-4 hidden"></p>
+        </section>
+
+    </main>
+
+    <script type="module">
+        import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
+
+        const RELAYS = [
+            'wss://offchain.pub/',
+            'wss://nos.lol',
+            'wss://nostr.stakey.net',
+            'wss://relay.ditto.pub',
+            'wss://relay.damus.io',
+            'wss://relay.primal.net'
+        ];
+
+        const pool = new SimplePool();
+
+        let userPubkey = null;
+        let originalBookmarkEvent = null;
+        let detectedCipher = 'nessuno'; // 'nip44' | 'nip04' | 'none' | 'error'
+        let decryptedRawContent = null;
+        let otherPublicTags = [];
+        let otherPrivateTags = [];
+        let bookmarkItems = []; // { id, tag, source: 'public'|'private', created_at, content }
+
+        window.addEventListener('beforeunload', () => {
+            try { pool.close(RELAYS); } catch (e) {}
+        });
+
+        function tsToDatetimeLocal(ts) {
+            const d = new Date(ts * 1000);
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function updateLocalPreview() {
+            const ts = parseInt(document.getElementById('timestampInput').value, 10);
+            const previewEl = document.getElementById('localTimePreview');
+            const dateInput = document.getElementById('dateInput');
+
+            if (isNaN(ts)) {
+                previewEl.textContent = 'Timestamp non valido.';
+                return;
+            }
+            const d = new Date(ts * 1000);
+            dateInput.value = tsToDatetimeLocal(ts);
+            previewEl.textContent = `Ora locale: ${d.toLocaleString('it-IT', { dateStyle: 'full', timeStyle: 'medium' })}`;
+            renderPreviewTable();
+        }
+
+        function updateFromDateInput() {
+            const val = document.getElementById('dateInput').value;
+            if (!val) return;
+            const d = new Date(val);
+            const ts = Math.floor(d.getTime() / 1000);
+            document.getElementById('timestampInput').value = ts;
+            document.getElementById('localTimePreview').textContent =
+                `Ora locale: ${d.toLocaleString('it-IT', { dateStyle: 'full', timeStyle: 'medium' })}`;
+            renderPreviewTable();
+        }
+
+        updateLocalPreview();
+        document.getElementById('timestampInput').addEventListener('input', updateLocalPreview);
+        document.getElementById('dateInput').addEventListener('input', updateFromDateInput);
+        document.getElementById('keepMissingChk').addEventListener('change', renderPreviewTable);
+        document.getElementById('protectPrivateChk').addEventListener('change', renderPreviewTable);
+
+        document.querySelectorAll('.preset-ts').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('timestampInput').value = btn.dataset.ts;
+                updateLocalPreview();
+            });
+        });
+
+        document.getElementById('setHalfBtn').addEventListener('click', () => {
+            const dates = bookmarkItems.map(x => x.created_at).filter(t => t !== null).sort((a, b) => a - b);
+            if (dates.length === 0) return;
+            document.getElementById('timestampInput').value = dates[Math.floor(dates.length / 2)];
+            updateLocalPreview();
+        });
+
+        // Step 1: Login NIP-07
+        document.getElementById('loginBtn').addEventListener('click', async () => {
+            const infoEl = document.getElementById('userInfo');
+            if (!window.nostr || typeof window.nostr.getPublicKey !== 'function') {
+                infoEl.innerHTML = `<span class="text-red-400">Estensione NIP-07 non trovata.</span>`;
+                return;
+            }
+            try {
+                userPubkey = await window.nostr.getPublicKey();
+                const npub = nip19.npubEncode(userPubkey);
+                const has44 = Boolean(window.nostr.nip44?.decrypt);
+                const has04 = Boolean(window.nostr.nip04?.decrypt);
+                infoEl.innerHTML = `Connesso: <code class="text-green-400 font-mono text-xs">${npub.slice(0, 16)}...${npub.slice(-8)}</code> · Supporto: <span class="text-purple-300">NIP-44 ${has44 ? '✓' : '✗'} / NIP-04 ${has04 ? '✓' : '✗'}</span>`;
+                document.getElementById('loginBtn').textContent = '✅ Connesso';
+                document.getElementById('loginBtn').className = 'px-5 py-2.5 bg-green-700 text-white font-bold text-sm rounded-lg cursor-default';
+                document.getElementById('step2').classList.remove('opacity-50', 'pointer-events-none');
+                document.getElementById('fetchStatus').textContent = 'Pronto per scaricare e decrittare kind 10003.';
+            } catch (err) {
+                infoEl.innerHTML = `<span class="text-red-400">Errore login: ${err.message}</span>`;
+            }
+        });
+
+        async function decryptPrivateContent(ciphertext, pubkey) {
+            if (!ciphertext || !ciphertext.trim()) {
+                return { tags: [], cipher: 'none', plain: '' };
+            }
+            // Prova prima NIP-44 se disponibile
+            if (window.nostr?.nip44?.decrypt) {
+                try {
+                    const plain = await window.nostr.nip44.decrypt(pubkey, ciphertext);
+                    const parsed = JSON.parse(plain);
+                    if (Array.isArray(parsed)) return { tags: parsed, cipher: 'nip44', plain };
+                } catch (e) { /* cade su NIP-04 */ }
+            }
+            // Fallback NIP-04
+            if (window.nostr?.nip04?.decrypt) {
+                try {
+                    const plain = await window.nostr.nip04.decrypt(pubkey, ciphertext);
+                    const parsed = JSON.parse(plain);
+                    if (Array.isArray(parsed)) return { tags: parsed, cipher: 'nip04', plain };
+                } catch (e) { /* errore decrittazione */ }
+            }
+            return { tags: [], cipher: 'error', plain: '' };
+        }
+
+        async function encryptPrivateContent(tagsArray, pubkey, mode) {
+            if (!tagsArray || tagsArray.length === 0) return '';
+            const payload = JSON.stringify(tagsArray);
+
+            const can44 = Boolean(window.nostr?.nip44?.encrypt);
+            const can04 = Boolean(window.nostr?.nip04?.encrypt);
+
+            let target = mode;
+            if (mode === 'auto') {
+                if (detectedCipher === 'nip04' && can04) target = 'nip04';
+                else if (can44) target = 'nip44';
+                else if (can04) target = 'nip04';
+                else throw new Error('Estensione NIP-07 senza supporto cifratura NIP-44/NIP-04.');
+            }
+
+            if (target === 'nip44') {
+                if (!can44) throw new Error('L\'estensione non supporta nip44.encrypt.');
+                return await window.nostr.nip44.encrypt(pubkey, payload);
+            }
+            if (target === 'nip04') {
+                if (!can04) throw new Error('L\'estensione non supporta nip04.encrypt.');
+                return await window.nostr.nip04.encrypt(pubkey, payload);
+            }
+            return '';
+        }
+
+        // Step 2: Carica e decritta
+        document.getElementById('fetchBookmarksBtn').addEventListener('click', async () => {
+            if (!userPubkey) return;
+            const statusEl = document.getElementById('fetchStatus');
+            const progressWrap = document.getElementById('progressWrap');
+            const progressBar = document.getElementById('progressBar');
+            const progressLabel = document.getElementById('progressLabel');
+            const progressPct = document.getElementById('progressPct');
+
+            statusEl.textContent = 'Ricerca evento kind 10003 sui relay...';
+            progressWrap.classList.remove('hidden');
+            progressBar.style.width = '10%';
+            progressPct.textContent = '10%';
+
+            try {
+                const listEvents = await pool.querySync(RELAYS, { kinds: [10003], authors: [userPubkey] });
+                if (listEvents.length === 0) {
+                    statusEl.innerHTML = `<span class="text-yellow-400">Nessun evento kind 10003 trovato.</span>`;
+                    progressWrap.classList.add('hidden');
+                    return;
+                }
+
+                listEvents.sort((a, b) => b.created_at - a.created_at);
+                originalBookmarkEvent = listEvents[0];
+
+                const pubETags = originalBookmarkEvent.tags.filter(t => t[0] === 'e' && t[1]);
+                otherPublicTags = originalBookmarkEvent.tags.filter(t => !(t[0] === 'e' && t[1]));
+
+                progressLabel.textContent = 'Decrittazione contenuto privato...';
+                const dec = await decryptPrivateContent(originalBookmarkEvent.content, userPubkey);
+                detectedCipher = dec.cipher;
+                decryptedRawContent = dec.plain;
+
+                if (dec.cipher === 'error') {
+                    statusEl.innerHTML = `<span class="text-yellow-400">Attenzione: impossibile decrittare content (controlla i permessi dell'estensione). Proseguo con i tag pubblici.</span>`;
+                }
+
+                const privETags = dec.tags.filter(t => Array.isArray(t) && t[0] === 'e' && t[1]);
+                otherPrivateTags = dec.tags.filter(t => Array.isArray(t) && !(t[0] === 'e' && t[1]));
+
+                // Unione deduplicata (privato ha precedenza se duplicato)
+                const itemMap = new Map();
+                for (const tag of pubETags) {
+                    if (!itemMap.has(tag[1])) {
+                        itemMap.set(tag[1], { id: tag[1], tag, source: 'public', created_at: null, content: '' });
+                    }
+                }
+                for (const tag of privETags) {
+                    itemMap.set(tag[1], { id: tag[1], tag, source: 'private', created_at: null, content: '' });
+                }
+
+                const ids = Array.from(itemMap.keys());
+                const eventMap = new Map();
+                const batchSize = 80;
+
+                for (let i = 0; i < ids.length; i += batchSize) {
+                    const batch = ids.slice(i, i + batchSize);
+                    progressLabel.textContent = `Recupero date note (${Math.min(i + batchSize, ids.length)}/${ids.length})...`;
+                    const events = await pool.querySync(RELAYS, { ids: batch });
+                    events.forEach(ev => eventMap.set(ev.id, ev));
+
+                    const pct = Math.round(((Math.min(i + batchSize, ids.length)) / Math.max(ids.length, 1)) * 100);
+                    progressBar.style.width = `${pct}%`;
+                    progressPct.textContent = `${pct}%`;
+                }
+
+                bookmarkItems = Array.from(itemMap.values()).map(item => {
+                    const ev = eventMap.get(item.id);
+                    return {
+                        ...item,
+                        created_at: ev ? ev.created_at : null,
+                        content: ev ? (ev.content || '').replace(/\s+/g, ' ').slice(0, 70) : '(nota non trovata sui relay)'
+                    };
+                }).sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+
+                const pubCount = bookmarkItems.filter(x => x.source === 'public').length;
+                const privCount = bookmarkItems.filter(x => x.source === 'private').length;
+                const foundCount = bookmarkItems.filter(x => x.created_at !== null).length;
+
+                document.getElementById('statPublic').textContent = pubCount;
+                document.getElementById('statPrivate').textContent = privCount;
+                document.getElementById('statFound').textContent = foundCount;
+                document.getElementById('statMissing').textContent = bookmarkItems.length - foundCount;
+                document.getElementById('statCipher').textContent = detectedCipher;
+                document.getElementById('statsBar').classList.remove('hidden');
+
+                statusEl.innerHTML = `<span class="text-green-400">Caricati ${bookmarkItems.length} bookmark (${pubCount} pubblici, ${privCount} privati).</span>`;
+                progressLabel.textContent = 'Completato!';
+
+                document.getElementById('step3').classList.remove('opacity-50', 'pointer-events-none');
+                document.getElementById('step4').classList.remove('opacity-50', 'pointer-events-none');
+
+                renderPreviewTable();
+            } catch (err) {
+                console.error(err);
+                statusEl.innerHTML = `<span class="text-red-400">Errore: ${err.message}</span>`;
+            }
+        });
+
+        function isItemKept(item, cutoffTs, keepMissing, protectPrivate) {
+            if (protectPrivate && item.source === 'private') return true;
+            if (item.created_at === null) return keepMissing;
+            return item.created_at >= cutoffTs;
+        }
+
+        function getFilteredItems() {
+            const cutoffTs = parseInt(document.getElementById('timestampInput').value, 10) || 0;
+            const keepMissing = document.getElementById('keepMissingChk').checked;
+            const protectPrivate = document.getElementById('protectPrivateChk').checked;
+
+            const keep = [];
+            const remove = [];
+            for (const item of bookmarkItems) {
+                (isItemKept(item, cutoffTs, keepMissing, protectPrivate) ? keep : remove).push(item);
+            }
+            return { keep, remove, cutoffTs };
+        }
+
+        function renderPreviewTable() {
+            if (bookmarkItems.length === 0) return;
+            const { keep, remove, cutoffTs } = getFilteredItems();
+            const keepMissing = document.getElementById('keepMissingChk').checked;
+            const protectPrivate = document.getElementById('protectPrivateChk').checked;
+
+            document.getElementById('keepCount').textContent = keep.length;
+            document.getElementById('removeCount').textContent = remove.length;
+
+            const tbody = document.getElementById('previewTableBody');
+            tbody.innerHTML = '';
+
+            bookmarkItems.forEach(item => {
+                const kept = isItemKept(item, cutoffTs, keepMissing, protectPrivate);
+                const tr = document.createElement('tr');
+                tr.className = kept ? 'hover:bg-gray-800/60' : 'bg-red-950/20 text-gray-500 line-through';
+
+                const tdStatus = document.createElement('td');
+                tdStatus.className = 'p-2.5 whitespace-nowrap font-bold no-underline';
+                tdStatus.innerHTML = kept
+                    ? '<span class="text-green-400">MANTIENI</span>'
+                    : '<span class="text-red-400">RIMUOVI</span>';
+
+                const tdType = document.createElement('td');
+                tdType.className = 'p-2.5 whitespace-nowrap no-underline';
+                tdType.innerHTML = item.source === 'private'
+                    ? '<span class="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700">🔒 Privato</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-700">🌐 Pubblico</span>';
+
+                const tdTs = document.createElement('td');
+                tdTs.className = 'p-2.5 font-mono';
+                tdTs.textContent = item.created_at !== null ? item.created_at : '—';
+
+                const tdDate = document.createElement('td');
+                tdDate.className = 'p-2.5 whitespace-nowrap';
+                tdDate.textContent = item.created_at !== null
+                    ? new Date(item.created_at * 1000).toLocaleString('it-IT')
+                    : 'Sconosciuta';
+
+                const tdContent = document.createElement('td');
+                tdContent.className = 'p-2.5 max-w-xs truncate';
+                tdContent.title = item.id;
+                tdContent.textContent = item.content || item.id.slice(0, 16) + '...';
+
+                tr.append(tdStatus, tdType, tdTs, tdDate, tdContent);
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('backupBtn').addEventListener('click', () => {
+            if (!originalBookmarkEvent) return;
+            const backupPayload = {
+                exported_at: new Date().toISOString(),
+                detected_cipher: detectedCipher,
+                raw_event: originalBookmarkEvent,
+                decrypted_tags_json: decryptedRawContent || null,
+                parsed_items: bookmarkItems
+            };
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `nostr-bookmarks-10003-hybrid-backup-${Math.floor(Date.now() / 1000)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('publishBtn').addEventListener('click', async () => {
+            const statusEl = document.getElementById('publishStatus');
+            const { keep, remove } = getFilteredItems();
+
+            const keptPublic = keep.filter(x => x.source === 'public').map(x => x.tag);
+            const keptPrivate = keep.filter(x => x.source === 'private').map(x => x.tag);
+
+            const hasAnyPrivateBefore = (otherPrivateTags.length + bookmarkItems.filter(x => x.source === 'private').length) > 0;
+            const finalPrivateTags = [...otherPrivateTags, ...keptPrivate];
+
+            if (!confirm(
+                `Confermi la pubblicazione del nuovo kind 10003?\n\n` +
+                `• Pubblici mantenuti: ${keptPublic.length}\n` +
+                `• Privati mantenuti: ${keptPrivate.length} (più ${otherPrivateTags.length} altri tag privati)\n` +
+                `• Totale rimossi: ${remove.length}`
+            )) {
+                return;
+            }
+
+            statusEl.classList.remove('hidden', 'text-red-400', 'text-green-400');
+            statusEl.className = 'text-xs text-center mt-4 text-purple-300';
+
+            try {
+                let encryptedContent = '';
+                if (finalPrivateTags.length > 0 || (hasAnyPrivateBefore && detectedCipher === 'error')) {
+                    if (detectedCipher === 'error') {
+                        throw new Error('Impossibile sovrascrivere: il content originale non era decrittabile (rischio perdita privati).');
+                    }
+                    statusEl.textContent = 'Cifratura bookmark privati in corso...';
+                    const mode = document.querySelector('input[name="encryptMode"]:checked').value;
+                    encryptedContent = await encryptPrivateContent(finalPrivateTags, userPubkey, mode);
+                }
+
+                const eventToSign = {
+                    kind: 10003,
+                    created_at: Math.floor(Date.now() / 1000),
+                    tags: [...otherPublicTags, ...keptPublic],
+                    content: encryptedContent
+                };
+
+                statusEl.textContent = 'Firma in attesa su estensione NIP-07...';
+                const signedEvent = await window.nostr.signEvent(eventToSign);
+
+                statusEl.textContent = 'Invio sui relay in corso...';
+                const results = await Promise.allSettled(pool.publish(RELAYS, signedEvent));
+                const okCount = results.filter(r => r.status === 'fulfilled').length;
+
+                statusEl.className = 'text-xs text-center mt-4 text-green-400 font-bold';
+                statusEl.textContent = `✅ Pubblicato! ${keptPublic.length} pubblici + ${keptPrivate.length} privati inviati a ${okCount}/${RELAYS.length} relay.`;
+            } catch (err) {
+                console.error(err);
+                statusEl.className = 'text-xs text-center mt-4 text-red-400 font-bold';
+                statusEl.textContent = `❌ Errore: ${err.message}`;
+            }
+        });
+    </script>
+</body>
+</html>
