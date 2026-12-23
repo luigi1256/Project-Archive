@@ -273,17 +273,28 @@
                 container.innerHTML = `<p class="text-red-400 text-sm text-center py-4 font-mono">Error loading data.</p>`;
             }
         }
-                        
-        function openReplyPage(targetId, rootId, authorPubkey) {
-            const replyPayload = {
-                target: targetId,
-                root: targetId === rootId ? targetId : rootId,
-                author: authorPubkey || ''
-            };
-            const jsonString = JSON.stringify(replyPayload);
-            const base64 = btoa(jsonString);
-            const base64url = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-            window.location.href = `comment.html?data=${base64url}`;
+                    
+        function openReplyPage(targetId, rootId, authorPubkey, baseUrl = 'https://esempio.com/comment.html') {
+            const clean = (v) => String(v || '').trim().replace(/^nostr:/i, '');
+
+            const target = clean(targetId);
+            const root = clean(rootId || target);
+            const author = clean(authorPubkey);
+
+            if (!target) return;
+
+            const url = new URL('https://luigi1256.github.io/Project-work/comment.html');
+            url.searchParams.set('nevent', target);
+
+            if (root && root !== target) {
+                url.searchParams.set('root', root);
+            }
+        
+            if (author) {
+                url.searchParams.set('author', author);
+            }
+        
+            window.location.href = url.toString();
         }
 
         function renderNotesList(notes, container) {
@@ -350,6 +361,9 @@
                 
                 const name_user = profileuserdata.display_name || profileuserdata.name || "User" + '...';    
                 const authorPic = escapeHtml(sanitizeUrl(profileuserdata.picture)) || 'https://www.gravatar.com/avatar/?d=mp';            
+                const targetRef = encodeURIComponent(nevent || note.id);
+                const rootRef   = encodeURIComponent(rootId || note.id);
+                const authorRef = encodeURIComponent(note.pubkey || '');
             
                 return `
                     <div class="bg-zinc-900 border border-zinc-800 p-4 mb-4 flex gap-4 hover:border-zinc-700 transition-colors">
@@ -374,7 +388,9 @@
                        
                         <div class="flex justify-between items-center pt-2 border-t border-zinc-800/40 gap-2 flex-wrap">
                                 <div class="flex items-center gap-3">
-                                    <button onclick="openReplyPage('${note.id}', '${rootId}', '${note.pubkey}')" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">💬 Rispondi</button>
+                                    <button type="button" onclick="openReplyPage(decodeURIComponent('${targetRef}'), decodeURIComponent('${rootRef}'), decodeURIComponent('${authorRef}'))"
+                                    class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer"
+                                    >💬 Reply</button>
                                     <button onclick="openZapModal('${note.pubkey}', '${note.id}')" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">⚡ Pay</button>
                                     <button onclick="sendLike('${note.id}','${note.kind}', '${note.pubkey}')" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">❤️ Like</button>
                                 </div>
@@ -616,6 +632,7 @@
     window.copyNpub=copyNpub;
     window.openRelayFeed=openRelayFeed;
     window.openZapModal = openZapModal;
+    window.openReplyPage =openReplyPage;
     window.sendLike = async (targetId,targetk, targetAuthorPubkey) => {
     await sendLike(defaultRelays, targetId,targetk, targetAuthorPubkey);
     };
