@@ -3,369 +3,550 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Podzone</title>
-<link rel="stylesheet" href="theme_baita.css">      
-<link rel="stylesheet" href="theme_baita_sound.css">
+<title>Podzone — naddr &amp; Playlist Player</title>
 <style>
-
-  .baita-main-layout {
-    align-items: flex-start !important;
+  :root {
+    --bg: #07120d;
+    --panel: #0c1f16;
+    --border: #1e3b2c;
+    --accent: #10b981;
+    --heading: #34d399;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
   }
 
-  .player-column {
-    flex: 0 0 700px !important;
-    width: 700px !important;
-    max-width: 700px !important;
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
-  .right-dashboard-area {
+  .app {
+    max-width: 920px;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    flex: 1 !important;
-    min-width: 0 !important;
-    box-sizing: border-box;
+    gap: 16px;
   }
 
-  .top-columns-wrapper {
-    display: flex;
-    gap: 10px;
-    width: 100%;
-  }
-
-  .top-columns-wrapper > * {
-    min-width: 0 !important;
-  }
-
-  /* Input di ricerca unificati */
-  .baita-input-search {
-    background: #050e0a;
-    border: 1px solid var(--baita-card-border, #1f3829);
-    color: var(--baita-text, #e2e8f0);
-    padding: 6px 10px;
-    font-size: 11px;
-    font-family: monospace;
-    border-radius: 6px;
-    outline: none;
-    width: 100%;
-    box-sizing: border-box;
-    transition: border-color 0.2s ease;
-  }
-  .baita-input-search:focus {
-    border-color: var(--baita-accent-green, #10b981);
-  }
-
-  .playlist-bottom-full-panel {
-    background: var(--baita-card-bg, #0b1d13);
-    border: 2px solid var(--baita-card-border, #1f3829);
-    border-radius: 16px;
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
     padding: 16px;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    font-family: monospace;
-    width: 100%;
-    box-shadow: 0 15px 35px rgba(0,0,0,0.6);
-    box-sizing: border-box;
   }
 
-  .playlist-bottom-header {
+  .row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  input {
+    flex: 1;
+    min-width: 220px;
+    background: #050e0a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+
+  button {
+    background: var(--accent);
+    color: #042f2e;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.secondary {
+    background: #0f261b;
+    color: var(--heading);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .status {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .now-playing {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 12px;
-    font-weight: bold;
-    color: var(--baita-heading, #34d399);
-    border-bottom: 1px solid rgba(31, 56, 41, 0.6);
-    padding-bottom: 10px;
-    margin-bottom: 4px;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
   }
 
-  .playlist-horizontal-grid {
-    display: flex;
-    gap: 12px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    width: 100%;
-  }
-  .playlist-horizontal-grid::-webkit-scrollbar {
-    height: 6px;
-  }
-  .playlist-horizontal-grid::-webkit-scrollbar-track {
-    background: #050e0a;
-    border-radius: 3px;
-  }
-  .playlist-horizontal-grid::-webkit-scrollbar-thumb {
-    background: var(--baita-card-border, #1f3829);
-    border-radius: 3px;
-  }
-  .playlist-horizontal-grid::-webkit-scrollbar-thumb:hover {
-    background: var(--baita-accent-green, #10b981);
-  }
+  .now-title { font-size: 14px; font-weight: 700; color: var(--heading); }
+  .now-sub { font-size: 11px; color: var(--muted); }
 
-  .playlist-horizontal-card {
-    min-width: 250px;
-    max-width: 250px;
-    background: rgba(16, 185, 129, 0.04);
-    border: 1px solid var(--baita-card-border, #1f3829);
-    padding: 10px;
-    border-radius: 8px;
-    display: flex;
+  .playlists-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 10px;
-    align-items: center;
-    flex-shrink: 0;
-    transition: all 0.2s ease;
-  }
-  .playlist-horizontal-card:hover {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: var(--baita-accent-green, #10b981);
   }
 
-  .playlist-card-img {
-    width: 55px;
-    height: 55px;
-    background: #050e0a;
-    border-radius: 6px;
-    object-fit: cover;
-    flex-shrink: 0;
-    border: 1px solid var(--baita-card-border, #1f3829);
-  }
-
-  .playlist-card-info {
+  .card {
+    background: rgba(16, 185, 129, 0.05);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    overflow: hidden;
-    flex: 1;
+    gap: 8px;
   }
 
-  .playlist-card-title {
-    font-size: 11px;
-    font-weight: bold;
-    color: var(--baita-heading, #34d399);
-    white-space: nowrap;
+  .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--heading);
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .playlist-card-meta {
-    font-size: 9px;
-    color: var(--baita-text-muted, #94a3b8);
-  }
+  .card-meta { font-size: 10px; color: var(--muted); }
 
-  .playlist-actions {
+  .queue {
     display: flex;
-    gap: 4px;
-    margin-top: 2px;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
   }
 
-  .playlist-play-btn {
-    background: var(--baita-accent-green, #10b981);
-    color: #042f2e;
-    border: none;
-    padding: 3px 6px;
-    font-size: 8px;
-    font-family: monospace;
-    font-weight: bold;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    flex: 1;
-    text-align: center;
+  .queue-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #07140e;
+    border: 1px solid transparent;
+    font-size: 11px;
   }
-  .playlist-play-btn:hover {
-    background: #059669;
-    color: #fff;
-  }
-
-  .playlist-download-btn {
-    background: #0d1712;
-    color: var(--baita-heading, #34d399);
-    border: 1px solid var(--baita-card-border, #1f3829);
-    padding: 3px 6px;
-    font-size: 8px;
-    font-family: monospace;
-    font-weight: bold;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    flex: 1;
-    text-align: center;
-  }
-  .playlist-download-btn:hover {
-    background: #1e3a2b;
-    color: #fff;
-    border-color: var(--baita-accent-green, #10b981);
-  }
-
-  @media (max-width: 1100px) {
-    .baita-main-layout {
-      flex-direction: column !important;
-      align-items: center !important;
-    }
-
-    .player-column {
-      flex: 1 !important;
-      width: 100% !important;
-      max-width: 700px !important;
-    }
-
-    .right-dashboard-area {
-      width: 100% !important;
-      max-width: 700px !important;
-    }
-
-    .top-columns-wrapper {
-      flex-direction: column !important;
-      gap: 12px !important;
-    }
-
-    .nostr-column, 
-    .nostr-tag-column {
-      width: 100% !important;
-      max-width: none !important;
-    }
-
-    .nostr-track-list, 
-    .dynamic-tag-list {
-      max-height: 300px !important; 
-    }
-  }
-
+  .queue-item.active { border-color: var(--accent); }
 </style>
 </head>
 <body>
-
-  <div class="baita-main-layout">
-    <div class="player-column">
-      <header style="width: 100%; max-width: 700px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 4px; font-family: monospace;">
-        <div style="font-size: 13px; font-weight: bold; color: var(--baita-heading, #34d399); letter-spacing: 1px; text-transform: uppercase;">🎧 PodZone &bull; Audio & Media Hub</div>
-        <div style="font-size: 9px; background: #0d1712; color: var(--baita-text-muted, #94a3b8); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--baita-card-border, #1f3829);">V.2.0 Retro</div>
-      </header>
-
-      <div class="ipod-container">
-        <div class="ipod-header">
-          <span class="ipod-brand">🎛️ BAITA VLC POD</span>
-          <span id="ipodStatus" class="ipod-status">STANDBY</span>
-        </div>
-          
-        <div class="ipod-screen">
-          <div class="ipod-scanlines"></div>
-          
-          <div class="ipod-info">
-            <div id="ipodTitle" class="ipod-title">No files selected</div>
-            <div id="ipodSubtitle" class="ipod-subtitle">Use commands or open the queue</div>
-          </div>
-
-          <div id="ipodScreenContent" class="ipod-screen-content">
-            <div class="ipod-ready-text"> ▶ VLC READY</div>
-          </div>
-
-          <div class="ipod-progress-area">
-            <div class="ipod-progress-track" id="ipodProgressTrack">
-              <div id="ipodProgressBar" class="ipod-progress-bar"></div>
-            </div>
-            <div class="ipod-time-row">
-              <span id="ipodCurrentTime">00:00</span>
-              <span id="ipodDuration">00:00</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="ipod-wheel">        
-          <button onclick="ipodPrevMedia()" class="ipod-btn-prev">⏮</button>                            
-          <button onclick="ipodToggleShuffle()" class="ipod-btn-shuffle">🔀</button>
-          <button onclick="ipodNextMedia()" class="ipod-btn-next">⏭</button>
-          <button onclick="ipodMenuAction()" class="ipod-btn-menu">MENU</button>
-          <button id="ipodCenterBtn" onclick="ipodTogglePlay()" class="ipod-center-btn">PLAY</button>
-        </div>
-
-        <audio id="ipodAudioPlayer" style="display:none;"></audio>
+  <main class="app">
+    <section class="panel">
+      <div class="row">
+        <input id="naddrInput" type="text" placeholder="Incolla naddr1... (kind 36787 o playlist 34139)" />
+        <button id="loadNaddrBtn" type="button">Cerca naddr</button>
       </div>
-
-      <aside id="shelf">
-        <div class="shelf-top-bar">
-          <a href="Search_media.html" class="shelf-link-search">🌿 Search media</a>
-          <span class="shelf-title">🎛️ Baita VLC</span>
-          <button onclick="toggleIpodShelf()" class="shelf-close-btn">✕</button>
-        </div>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
-        <div id="library" style="display:none;"></div>
-        <div id="books"></div>
-      </aside>
-
-      <footer style="width: 100%; max-width: 700px; display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding: 0 6px; font-family: monospace; font-size: 10px;">
-        <div style="color: var(--baita-text-muted);">&copy; 2026 Baita Project</div>
-        <div style="display: flex; gap: 15px;">
-          <a href="Search_media.html">Media</a>
-          <a href="#" onclick="ipodMenuAction(); return false;">Coda VLC</a>
-          <a href="../Search.html">Search</a>
-        </div>
-      </footer>
-    </div>
-
-    <!-- Area Destra Dashboard -->
-    <div class="right-dashboard-area">
-      
-      <div class="top-columns-wrapper">
-        
-        <aside class="nostr-column">
-          <div class="nostr-header">
-            <span>🟣 Music Tracks (36787)</span>
-            <button onclick="fetchNostrTracks()" class="nostr-refresh-btn">🔄</button>
-          </div>
-          
-          <div id="nostrStatus" class="nostr-status">Connecting to Relays...</div>
-          <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;">
-            <input type="text" id="nostrSearchTitle" class="baita-input-search" placeholder="🔍 Search by title..." oninput="filterNostrTracks()" />
-            <input type="text" id="nostrSearchAuthor" class="baita-input-search" placeholder="🔍 Search by npub or pubkey..." oninput="filterNostrTracks()" />
-          </div>
-
-          <div id="nostrTrackList" class="nostr-track-list"></div>
-        </aside>
-
-        <div class="nostr-tag-column">
-          <div class="nostr-header">
-            <span>🏷️ Filter Music</span>
-          </div>
-          <div class="nostr-status" id="nostrTagStatus">From the first tracks</div>
-         
-          <button data-genre="all" class="genre-filter-btn active-genre" onclick="toggleGenreFilter(null)" style="display:flex; justify-content:space-between; align-items:center; width:100%; box-sizing:border-box;">
-            <span>🌐 Tags</span>
-            <span id="nostrTotalCount" class="tag-count">(0)</span>
-          </button>
-         
-          <div id="dynamicTagList" class="dynamic-tag-list" style="margin-top:8px;">
-            <div class="tag-waiting" style="font-size:11px; color:var(--baita-text-muted);">Waiting for tracks...</div>
-          </div>
-        </div>
-
+      <div class="row">
+        <input id="playlistSearchInput" type="text" placeholder="Cerca playlist per titolo o d-tag..." />
+        <button id="loadPlaylistsBtn" class="secondary" type="button">Carica playlist</button>
       </div>
+      <div id="statusText" class="status">Pronto.</div>
+    </section>
 
-      <div class="playlist-bottom-full-panel">
-        <div class="playlist-bottom-header">
-          <span>💿 Playlists & Albums Explorer</span>
-          <input type="text" id="playlistBottomSearch" class="baita-input-search" style="width: 220px;" placeholder="🔍 Cerca playlist o tag -a..." oninput="filterBottomPlaylists()" />
+    <section class="panel">
+      <div class="now-playing">
+        <div>
+          <div id="nowTitle" class="now-title">Nessun brano in riproduzione</div>
+          <div id="nowMeta" class="now-sub">Seleziona una playlist o cerca un naddr</div>
         </div>
-        <div id="playlistBottomContainer" class="playlist-horizontal-grid">
-          <div class="tag-waiting" style="font-size:11px; color:var(--baita-text-muted); padding:6px;">Caricamento playlist in corso...</div>
+        <div class="row">
+          <button id="prevBtn" class="secondary" type="button">⏮</button>
+          <button id="toggleBtn" type="button">Play</button>
+          <button id="nextBtn" class="secondary" type="button">⏭</button>
         </div>
       </div>
+      <audio id="audioPlayer" controls style="width:100%;"></audio>
+      <div id="queueList" class="queue"></div>
+    </section>
 
-    </div>
-  </div>
-
-  <script src="baita_core_media.js"></script>
-  <script src="baita_media.js"></script>        
-  <script src="baita_pod_menu.js"></script>  
-  <script src="baita_pod_sound.js"></script> 
-  <script src="baita_playlist.js"></script>
+    <section class="panel">
+      <div class="status">Playlist trovate</div>
+      <div id="playlistsGrid" class="playlists-grid"></div>
+    </section>
+  </main>
 
   <script>
-    let isPlaying = false;
-    let currentTrackIndex = 0;
-    let isShuffle = false;
+    const RELAYS = [
+      'wss://relay.damus.io',
+      'wss://nos.lol',
+      'wss://relay.nostr.band',
+      'wss://relay.primal.net'
+    ];
+
+    const state = {
+      playlists: [],
+      queue: [],
+      currentIndex: -1
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function setStatus(msg) {
+      $('statusText').textContent = msg;
+    }
+
+    // --- Decoder bech32 minimale per naddr1... ---
+    const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+    function bech32Decode(str) {
+      const s = str.trim().toLowerCase();
+      const pos = s.lastIndexOf('1');
+      if (pos < 1 || pos + 7 > s.length) return null;
+      const hrp = s.slice(0, pos);
+      const data = [];
+      for (let i = pos + 1; i < s.length; i++) {
+        const v = BECH32_CHARSET.indexOf(s[i]);
+        if (v === -1) return null;
+        data.push(v);
+      }
+      return { hrp, words: data.slice(0, -6) };
+    }
+
+    function convertBits(data, fromBits, toBits, pad = false) {
+      let acc = 0, bits = 0;
+      const out = [];
+      const maxv = (1 << toBits) - 1;
+      for (const v of data) {
+        acc = (acc << fromBits) | v;
+        bits += fromBits;
+        while (bits >= toBits) {
+          bits -= toBits;
+          out.push((acc >> bits) & maxv);
+        }
+      }
+      if (pad && bits > 0) out.push((acc << (toBits - bits)) & maxv);
+      return new Uint8Array(out);
+    }
+
+    function bytesToHex(bytes) {
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function decodeNaddr(naddr) {
+      const decoded = bech32Decode(naddr);
+      if (!decoded || decoded.hrp !== 'naddr') return null;
+      const bytes = convertBits(decoded.words, 5, 8, false);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const decoder = new TextDecoder();
+
+      let offset = 0;
+      let identifier = '';
+      let pubkey = '';
+      let kind = 0;
+      const relays = [];
+
+      while (offset < bytes.length) {
+        const type = bytes[offset++];
+        const len = bytes[offset++];
+        const slice = bytes.subarray(offset, offset + len);
+        offset += len;
+        if (type === 0) identifier = decoder.decode(slice);
+        else if (type === 1) relays.push(decoder.decode(slice));
+        else if (type === 2) pubkey = bytesToHex(slice);
+        else if (type === 3) kind = view.getUint32(offset - len, false);
+      }
+
+      if (!pubkey || !kind) return null;
+      return { identifier, pubkey, kind, relays };
+    }
+
+    // --- Query Nostr su primo relay rispondente / aggregata ---
+    function queryRelays(filter, relays = RELAYS, timeoutMs = 3500) {
+      return new Promise((resolve) => {
+        const events = new Map();
+        let pending = relays.length;
+        if (!pending) return resolve([]);
+
+        const done = () => {
+          pending -= 1;
+          if (pending <= 0) resolve(Array.from(events.values()));
+        };
+
+        relays.forEach((url, idx) => {
+          let socket;
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            try { socket && socket.close(); } catch (_) {}
+            done();
+          };
+
+          try {
+            socket = new WebSocket(url);
+          } catch (_) {
+            return finish();
+          }
+
+          const timer = setTimeout(finish, timeoutMs);
+          const subId = 'pz_' + idx + '_' + Math.random().toString(36).slice(2, 7);
+
+          socket.onopen = () => {
+            socket.send(JSON.stringify(['REQ', subId, filter]));
+          };
+          socket.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg[0] === 'EVENT' && msg[2]?.id) {
+                events.set(msg[2].id, msg[2]);
+              } else if (msg[0] === 'EOSE') {
+                clearTimeout(timer);
+                finish();
+              }
+            } catch (_) {}
+          };
+          socket.onerror = () => {
+            clearTimeout(timer);
+            finish();
+          };
+        });
+      });
+    }
+
+    function getTag(event, names) {
+      for (const tag of event.tags || []) {
+        if (names.includes(tag[0]) && tag[1]) return tag[1];
+      }
+      return '';
+    }
+
+    function parseTrackEvent(ev) {
+      const url = getTag(ev, ['media', 'url', 'audio', 'r']);
+      if (!url) return null;
+      return {
+        id: ev.id,
+        title: getTag(ev, ['title', 'name']) || 'Traccia senza titolo',
+        url
+      };
+    }
+
+    function parsePlaylistEvent(ev) {
+      const d = getTag(ev, ['d']);
+      const title = getTag(ev, ['title', 'name']) || d || 'Playlist';
+      const refs = (ev.tags || [])
+        .filter((t) => t[0] === 'a' && t[1])
+        .map((t) => t[1]);
+      return { id: ev.id, d, title, refs };
+    }
+
+    async function resolvePlaylistTracks(playlist) {
+      const parsed = playlist.refs
+        .map((ref) => ref.split(':'))
+        .filter((p) => p.length >= 3 && p[1] && p[2]);
+
+      if (!parsed.length) return [];
+
+      const kinds = [...new Set(parsed.map((p) => Number(p[0])).filter(Boolean))];
+      const authors = [...new Set(parsed.map((p) => p[1]))];
+      const dTags = [...new Set(parsed.map((p) => p[2]))];
+
+      const events = await queryRelays({
+        kinds: kinds.length ? kinds : [36787],
+        authors,
+        '#d': dTags
+      });
+
+      const byCoord = new Map();
+      for (const ev of events) {
+        const d = getTag(ev, ['d']);
+        const track = parseTrackEvent(ev);
+        if (track) byCoord.set(`${ev.kind}:${ev.pubkey}:${d}`, track);
+      }
+
+      const ordered = [];
+      const seen = new Set();
+      for (const ref of playlist.refs) {
+        const track = byCoord.get(ref);
+        if (track && !seen.has(track.url)) {
+          seen.add(track.url);
+          ordered.push(track);
+        }
+      }
+      return ordered;
+    }
+
+    function renderQueue() {
+      const el = $('queueList');
+      if (!state.queue.length) {
+        el.innerHTML = '<div class="status">Coda vuota.</div>';
+        return;
+      }
+      el.innerHTML = state.queue.map((t, i) => `
+        <div class="queue-item ${i === state.currentIndex ? 'active' : ''}">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${escapeHtml(t.title)}</span>
+          <button type="button" class="secondary" onclick="playIndex(${i})">▶</button>
+        </div>
+      `).join('');
+    }
+
+    function playIndex(idx) {
+      if (idx < 0 || idx >= state.queue.length) return;
+      state.currentIndex = idx;
+      const track = state.queue[idx];
+      $('nowTitle').textContent = track.title;
+      $('nowMeta').textContent = `Brano ${idx + 1} di ${state.queue.length}`;
+      const audio = $('audioPlayer');
+      audio.src = track.url;
+      audio.play().catch(() => {});
+      $('toggleBtn').textContent = 'Pausa';
+      renderQueue();
+    }
+
+    function setQueueAndPlay(tracks, label = '') {
+      state.queue = tracks;
+      state.currentIndex = -1;
+      renderQueue();
+      if (tracks.length) {
+        playIndex(0);
+        setStatus(`In riproduzione: ${label || tracks[0].title} (${tracks.length} brani)`);
+      } else {
+        setStatus('Nessun URL audio trovato.');
+      }
+    }
+
+    function renderPlaylists() {
+      const q = $('playlistSearchInput').value.trim().toLowerCase();
+      const filtered = state.playlists.filter((p) =>
+        p.title.toLowerCase().includes(q) || p.d.toLowerCase().includes(q)
+      );
+
+      const grid = $('playlistsGrid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="status">Nessuna playlist corrispondente.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map((p) => `
+        <div class="card">
+          <div class="card-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</div>
+          <div class="card-meta">${p.refs.length} riferimenti · d:${escapeHtml(p.d || '-')}</div>
+          <button type="button" onclick="openPlaylist('${p.id}')">▶ Ascolta playlist</button>
+        </div>
+      `).join('');
+    }
+
+    async function openPlaylist(id) {
+      const pl = state.playlists.find((x) => x.id === id);
+      if (!pl) return;
+      setStatus(`Carico brani di "${pl.title}"...`);
+      const tracks = await resolvePlaylistTracks(pl);
+      setQueueAndPlay(tracks, pl.title);
+    }
+
+    async function loadPlaylists() {
+      setStatus('Cerco playlist (kind 34139)...');
+      const events = await queryRelays({ kinds: [34139], limit: 40 });
+      const map = new Map();
+      for (const ev of events) {
+        const pl = parsePlaylistEvent(ev);
+        map.set(pl.d || pl.id, pl);
+      }
+      state.playlists = Array.from(map.values());
+      renderPlaylists();
+      setStatus(`Trovate ${state.playlists.length} playlist.`);
+    }
+
+    async function handleNaddrSearch() {
+      const raw = $('naddrInput').value.trim();
+      const info = decodeNaddr(raw);
+      if (!info) {
+        setStatus('naddr non valido.');
+        return;
+      }
+
+      const relays = info.relays.length ? [...new Set([...info.relays, ...RELAYS])] : RELAYS;
+      setStatus(`Cerco kind ${info.kind}...`);
+
+      const events = await queryRelays({
+        kinds: [info.kind],
+        authors: [info.pubkey],
+        ...(info.identifier ? { '#d': [info.identifier] } : {}),
+        limit: 5
+      }, relays);
+
+      if (!events.length) {
+        setStatus('Nessun evento trovato per questo naddr.');
+        return;
+      }
+
+      const ev = events[0];
+      if (info.kind === 34139) {
+        const pl = parsePlaylistEvent(ev);
+        state.playlists = [pl, ...state.playlists.filter((x) => x.id !== pl.id)];
+        renderPlaylists();
+        const tracks = await resolvePlaylistTracks(pl);
+        setQueueAndPlay(tracks, pl.title);
+      } else {
+        const track = parseTrackEvent(ev);
+        if (!track) {
+          setStatus('Evento trovato ma senza URL audio.');
+          return;
+        }
+        setQueueAndPlay([track], track.title);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    $('loadNaddrBtn').addEventListener('click', handleNaddrSearch);
+    $('loadPlaylistsBtn').addEventListener('click', loadPlaylists);
+    $('playlistSearchInput').addEventListener('input', renderPlaylists);
+
+    $('toggleBtn').addEventListener('click', () => {
+      const audio = $('audioPlayer');
+      if (!audio.src && state.queue.length) return playIndex(0);
+      if (audio.paused) {
+        audio.play().catch(() => {});
+        $('toggleBtn').textContent = 'Pausa';
+      } else {
+        audio.pause();
+        $('toggleBtn').textContent = 'Play';
+      }
+    });
+
+    $('prevBtn').addEventListener('click', () => {
+      if (!state.queue.length) return;
+      playIndex((state.currentIndex - 1 + state.queue.length) % state.queue.length);
+    });
+
+    $('nextBtn').addEventListener('click', () => {
+      if (!state.queue.length) return;
+      playIndex((state.currentIndex + 1) % state.queue.length);
+    });
+
+    $('audioPlayer').addEventListener('ended', () => {
+      if (state.currentIndex + 1 < state.queue.length) {
+        playIndex(state.currentIndex + 1);
+      } else {
+        $('toggleBtn').textContent = 'Play';
+      }
+    });
+
+    window.playIndex = playIndex;
+    window.openPlaylist = openPlaylist;
+
+    loadPlaylists();
   </script>
 </body>
 </html>

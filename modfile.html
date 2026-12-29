@@ -83,119 +83,114 @@
             el.innerHTML = `📡 <strong>${relayCount}</strong> relays queried: <span class="text-gray-400 text-xs">${escapeHtml(short)}</span>`;
         }
 
-        async function initSmartFeed() {
-            try {
-                const urlParams = new URLSearchParams(window.location.search);
-                const naddrParam = urlParams.get('naddr');
-                const neventParam = urlParams.get('nevent');
-                const idParam = urlParams.get('id');
+        function redirectForKind(kind, urlParams) {
+            const targetPage = kind === 30402
+                ? 'marketplace.html'
+                : kind === 32267
+                    ? 'store_app.html'
+                    : null;
+            if (!targetPage) return false;
 
-                const customRelays = (urlParams.get('relays') || '')
-                    .split(',')
-                    .map(r => r.trim())
-                    .filter(r => r.startsWith('wss://') || r.startsWith('ws://'));
-                const baseRelays = customRelays.length > 0 ? customRelays : DEFAULT_RELAYS;
-
-                let targetEvent = null;
-                let queryRelays = baseRelays;
-
-                if (naddrParam) {
-                    const decoded = nip19.decode(naddrParam);
-                    if (decoded.type === 'naddr') {
-                        const { kind, pubkey, identifier, relays } = decoded.data;
-                        queryRelays = relays && relays.length > 0
-                            ? [...new Set([...relays, ...baseRelays])]
-                            : baseRelays;
-
-                        updateRelayStats(queryRelays.length, queryRelays);
-
-                        const events = await pool.querySync(queryRelays, {
-                            authors: [pubkey],
-                            kinds: [kind],
-                            '#d': [identifier],
-                            limit: 10
-                        });
-                        events.sort((a, b) => b.created_at - a.created_at);
-                        if (events.length > 0) targetEvent = events[0];
-
-                        loadAuthorProfile(pubkey, queryRelays);
-                    }
-                } else if (neventParam) {
-                    const decoded = nip19.decode(neventParam);
-                    const eventId = decoded.type === 'nevent' ? decoded.data.id : decoded.data;
-                    const events = await pool.querySync(baseRelays, { ids: [eventId] });
-                    if (events.length > 0) targetEvent = events[0];
-                } else if (idParam) {
-                    const events = await pool.querySync(baseRelays, { ids: [idParam] });
-                    if (events.length > 0) targetEvent = events[0];
-                }
-
-                if (!targetEvent) {
-                    showError("No valid events or resources specified in the URL (check the naddr parameter).");
-                    return;
-                }
-
-                if (targetEvent.kind === 30402) {
-                    const targetUrl = new URL('marketplace.html', window.location.href);
-                    const currentParams = new URLSearchParams(window.location.search);
-                    for (const [key, value] of currentParams.entries()) {
-                        targetUrl.searchParams.set(key, value);
-                    }
-                    if (!targetUrl.searchParams.get('naddr') && !targetUrl.searchParams.get('nevent') && !targetUrl.searchParams.get('id')) {
-                        targetUrl.searchParams.set('id', targetEvent.id);
-                    }
-                    window.location.replace(targetUrl.toString());
-                    return;
-                }
-
-                if (targetEvent.kind === 32267) {
-                    const targetUrl = new URL('store_app.html', window.location.href);
-                    const currentParams = new URLSearchParams(window.location.search);
-
-                    for (const [key, value] of currentParams.entries()) {
-                        targetUrl.searchParams.set(key, value);
-                    }
-                
-                    if (!targetUrl.searchParams.get('naddr') && !targetUrl.searchParams.get('nevent') && !targetUrl.searchParams.get('id')) {
-                        targetUrl.searchParams.set('id', targetEvent.id);
-                    }
-                
-                    window.location.replace(targetUrl.toString());
-                    return;
-                }
-
-                if (targetEvent.kind === 30023) {
-                    document.getElementById('feedTitle').innerText = extractTagValue(targetEvent, 'title') || "Article";
-                    document.getElementById('statusText').innerText = extractTagValue(targetEvent, 'summary') || "Long-Form Content";
-
-                    const gridRich = document.getElementById('feedGridRich');
-                    gridRich.innerHTML = renderArticleContent(targetEvent);
-
-                    hideLoading();
-                    gridRich.classList.remove('hidden');
-                    return;
-                }
-
-                document.getElementById('feedTitle').innerText = `Raw Object (Kind ${targetEvent.kind})`;
-                document.getElementById('statusText').innerText = "Displaying the event JSON structure.";
-
-                const gridRich = document.getElementById('feedGridRich');
-                gridRich.innerHTML = `
-                    <div class="bg-gray-800 border border-gray-700 p-6 rounded-xl shadow-md space-y-4">
-                        <h2 class="text-xl font-bold text-purple-400">JSON Structure of the Event</h2>
-                        <p class="text-xs text-gray-400">This kind is not handled as a formatted article. Here is the raw data taken from the network:</p>
-                        <pre class="bg-gray-950 p-4 rounded-lg overflow-x-auto text-xs text-green-400 font-mono"><code>${escapeHtml(JSON.stringify(targetEvent, null, 2))}</code></pre>
-                    </div>
-                `;
-
-                hideLoading();
-                gridRich.classList.remove('hidden');
-
-            } catch (err) {
-                console.error(err);
-                showError("Error retrieving resource from naddr.");
+            const targetUrl = new URL(targetPage, window.location.href);
+            for (const [key, value] of urlParams.entries()) {
+                targetUrl.searchParams.set(key, value);
             }
+            window.location.replace(targetUrl.toString());
+            return true;
         }
+
+async function initSmartFeed() {
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const naddrParam = urlParams.get('naddr');
+        const neventParam = urlParams.get('nevent');
+        const idParam = urlParams.get('id');
+
+        const customRelays = (urlParams.get('relays') || '')
+            .split(',')
+            .map(r => r.trim())
+            .filter(r => r.startsWith('wss://') || r.startsWith('ws://'));
+        const baseRelays = customRelays.length > 0 ? customRelays : DEFAULT_RELAYS;
+
+        let targetEvent = null;
+        let queryRelays = baseRelays;
+
+        if (naddrParam) {
+            const decoded = nip19.decode(naddrParam);
+            if (decoded.type === 'naddr') {
+                const { kind, pubkey, identifier, relays } = decoded.data;
+
+                // Redirect diretto senza query ai relay per marketplace / store app
+                if (redirectForKind(kind, urlParams)) return;
+
+                queryRelays = relays && relays.length > 0
+                    ? [...new Set([...relays, ...baseRelays])]
+                    : baseRelays;
+
+                updateRelayStats(queryRelays.length, queryRelays);
+
+                const events = await pool.querySync(queryRelays, {
+                    authors: [pubkey],
+                    kinds: [kind],
+                    '#d': [identifier],
+                    limit: 10
+                });
+                events.sort((a, b) => b.created_at - a.created_at);
+                if (events.length > 0) targetEvent = events[0];
+
+                loadAuthorProfile(pubkey, queryRelays);
+            }
+        } else if (neventParam) {
+            const decoded = nip19.decode(neventParam);
+            const eventId = decoded.type === 'nevent' ? decoded.data.id : decoded.data;
+            const events = await pool.querySync(baseRelays, { ids: [eventId] });
+            if (events.length > 0) targetEvent = events[0];
+        } else if (idParam) {
+            const events = await pool.querySync(baseRelays, { ids: [idParam] });
+            if (events.length > 0) targetEvent = events[0];
+        }
+
+        if (!targetEvent) {
+            showError("No valid events or resources specified in the URL (check the naddr parameter).");
+            return;
+        }
+
+        // Mantenuto anche qui per nevent / id diretti
+        if (redirectForKind(targetEvent.kind, urlParams)) return;
+
+        if (targetEvent.kind === 30023) {
+            document.getElementById('feedTitle').innerText = extractTagValue(targetEvent, 'title') || "Article";
+            document.getElementById('statusText').innerText = extractTagValue(targetEvent, 'summary') || "Long-Form Content";
+
+            const gridRich = document.getElementById('feedGridRich');
+            gridRich.innerHTML = renderArticleContent(targetEvent);
+
+            hideLoading();
+            gridRich.classList.remove('hidden');
+            return;
+        }
+
+        document.getElementById('feedTitle').innerText = `Raw Object (Kind ${targetEvent.kind})`;
+        document.getElementById('statusText').innerText = "Displaying the event JSON structure.";
+
+        const gridRich = document.getElementById('feedGridRich');
+        gridRich.innerHTML = `
+            <div class="bg-gray-800 border border-gray-700 p-6 rounded-xl shadow-md space-y-4">
+                <h2 class="text-xl font-bold text-purple-400">JSON Structure of the Event</h2>
+                <p class="text-xs text-gray-400">This kind is not handled as a formatted article. Here is the raw data taken from the network:</p>
+                <pre class="bg-gray-950 p-4 rounded-lg overflow-x-auto text-xs text-green-400 font-mono"><code>${escapeHtml(JSON.stringify(targetEvent, null, 2))}</code></pre>
+            </div>
+        `;
+
+        hideLoading();
+        gridRich.classList.remove('hidden');
+    } catch (err) {
+        console.error(err);
+        showError("Error retrieving resource from naddr.");
+    }
+}
+
+
 
         async function loadAuthorProfile(pubkey, relays) {
             try {
@@ -209,12 +204,11 @@
                 profileEvents.sort((a, b) => b.created_at - a.created_at);
                 const meta = JSON.parse(profileEvents[0].content || '{}');
                 const name = meta.display_name || meta.name || npub.substring(0, 12) + '...';
-
                 const statusEl = document.getElementById('statusText');
                 const byline = document.createElement('div');
                 byline.className = 'mt-2 text-sm text-gray-500';
                 byline.innerHTML = `👤 Author: <a href="profile.html?npub=${npub}" target="_blank" class="text-purple-400 hover:underline">${escapeHtml(name)}</a>`;
-                statusText.insertAdjacentElement('afterend', byline);
+                if (statusEl) statusEl.insertAdjacentElement('afterend', byline);
             } catch (e) {
                 console.warn('Author profile not available:', e);
             }
@@ -301,7 +295,7 @@
                 } catch { }
             }
 
-            const formattedBody = parseNostrEventContent(event.content,event.tag || '');
+            const formattedBody = parseNostrEventContent(event.content,event.tags || '');
            
 
             return `

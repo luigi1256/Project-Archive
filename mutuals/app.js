@@ -525,6 +525,266 @@ export function renderHorizontalStatuses() {
 // 5. THREAD COMMENTS AGGREGATOR (KIND 1111)
 // ==========================================
 
+function parseAddressCoord(coord) {
+    if (typeof coord !== 'string') return null;
+    const parts = coord.split(':');
+    if (parts.length < 3) return null;
+    const kind = Number(parts[0]);
+    const pubkey = parts[1].toLowerCase();
+    const dTag = parts.slice(2).join(':');
+    if (!Number.isFinite(kind) || !/^[0-9a-f]{64}$/.test(pubkey)) return null;
+    return { kind, pubkey, dTag, coord: `${kind}:${pubkey}:${dTag}` };
+}
+
+function buildModfileUrl(addrInfo, relays = []) {
+    if (!addrInfo) return '#';
+    if (typeof nip19 !== 'undefined' && typeof nip19.naddrEncode === 'function') {
+        try {
+            const naddr = nip19.naddrEncode({
+                kind: addrInfo.kind,
+                pubkey: addrInfo.pubkey,
+                identifier: addrInfo.dTag,
+                relays: Array.isArray(relays) ? relays.slice(0, 3) : []
+            });
+            return `../modfile.html?naddr=${encodeURIComponent(naddr)}`;
+        } catch (_) {}
+    }
+    return '#';
+}
+
+
+function extractThreadRoot(ev) {
+    const tags = ev.tags || [];
+    const rootETag = tags.find(t => (t[0] === 'E' || t[0] === 'e') && t[1]);
+    const rootATag = tags.find(t => t[0] === 'A' && t[1]);
+    const parsedAddr = rootATag ? parseAddressCoord(rootATag[1]) : null;
+
+    if (rootETag && /^[0-9a-fA-F]{64}$/.test(rootETag[1])) {
+        return { rootId: rootETag[1].toLowerCase(), eventId: rootETag[1].toLowerCase(), addrInfo: null };
+    }
+    if (parsedAddr) {
+        return { rootId: `addr:${parsedAddr.coord}`, eventId: null, addrInfo: parsedAddr };
+    }
+    return { rootId: 'standalone', eventId: null, addrInfo: null };
+}
+
+async function fetchRelevantComments(targetRelays, mutualPubkeys, mutualSet, targetPk, since) {
+    const [mutualComments, repliedComments] = await Promise.all([
+        pool.querySync(targetRelays, { authors: mutualPubkeys, kinds: [1111], since, limit: 60 }),
+        pool.querySync(targetRelays, { '#p': mutualPubkeys, kinds: [1111], since, limit: 60 })
+    ]);
+
+    const uniqueEventsMap = new Map();
+    [...mutualComments, ...repliedComments].forEach(ev => {
+        if (ev?.id && (ev.kind === 1 || ev.kind === 1111)) {
+            uniqueEventsMap.set(ev.id, ev);
+        }
+    });
+
+    return Array.from(uniqueEventsMap.values())
+        .filter(ev => {
+            const authorPk = ev.pubkey?.toLowerCase();
+            if (!authorPk) return false;
+            const isAuthorMutual = mutualSet.has(authorPk);
+            const mentionsMutual = (ev.tags || []).some(
+                t => t[0] === 'p' && t[1] && (mutualSet.has(t[1].toLowerCase()) || t[1].toLowerCase() === targetPk)
+            );
+            return isAuthorMutual || mentionsMutual;
+        })
+        .sort((a, b) => a.created_at - b.created_at);
+}
+
+async function fetchParentEventsMap(targetRelays, eventIds, addressesMap, unknownAuthors) {
+    const parentEventsMap = new Map();
+
+    if (eventIds.size > 0) {
+        const fetchedParents = await pool.querySync(targetRelays, { ids: Array.from(eventIds) });
+        fetchedParents.forEach(pe => {
+            if (pe?.id && (pe.kind === 1 || pe.kind === 1111)) {
+                parentEventsMap.set(pe.id.toLowerCase(), pe);
+                const peAuthor = pe.pubkey?.toLowerCase();
+                if (peAuthor && !state.firstDegreeData.has(peAuthor)) unknownAuthors.add(peAuthor);
+            }
+        });
+    }
+
+    if (addressesMap.size > 0) {
+        const addrList = Array.from(addressesMap.values());
+        const kinds = Array.from(new Set(addrList.map(a => a.kind)));
+        const authors = Array.from(new Set(addrList.map(a => a.pubkey)));
+        const dTags = Array.from(new Set(addrList.map(a => a.dTag)));
+
+        const fetchedAddrs = await pool.querySync(targetRelays, { kinds, authors, '#d': dTags });
+        fetchedAddrs.forEach(ae => {
+            const dVal = (ae.tags || []).find(t => t[0] === 'd')?.[1] ?? '';
+            const coord = `${ae.kind}:${ae.pubkey.toLowerCase()}:${dVal}`;
+            if (!addressesMap.has(coord)) return;
+
+            const key = `addr:${coord}`;
+            const prev = parentEventsMap.get(key);
+            if (!prev || (ae.created_at ?? 0) > (prev.created_at ?? 0)) {
+                parentEventsMap.set(key, ae);
+                const aeAuthor = ae.pubkey?.toLowerCase();
+                if (aeAuthor && !state.firstDegreeData.has(aeAuthor)) unknownAuthors.add(aeAuthor);
+            }
+        });
+    }
+
+    return parentEventsMap;
+}
+
+async function fetchExtraProfilesMap(targetRelays, unknownAuthors) {
+    const extraProfilesMap = new Map();
+    if (unknownAuthors.size === 0) return extraProfilesMap;
+
+    const extraProfiles = await pool.querySync(targetRelays, { authors: Array.from(unknownAuthors), kinds: [0] });
+    extraProfiles.forEach(profEv => {
+        const pk = profEv.pubkey?.toLowerCase();
+        if (!pk) return;
+        const prev = extraProfilesMap.get(pk);
+        if (!prev || (profEv.created_at ?? 0) > (prev._created_at ?? 0)) {
+            try {
+                const parsed = JSON.parse(profEv.content);
+                parsed._created_at = profEv.created_at ?? 0;
+                extraProfilesMap.set(pk, parsed);
+            } catch (_) {}
+        }
+    });
+    return extraProfilesMap;
+}
+
+function createAuthorResolver(extraProfilesMap) {
+    return (pubkey) => {
+        const pk = pubkey?.toLowerCase() || '';
+        if (state.firstDegreeData.has(pk)) return state.firstDegreeData.get(pk);
+        const prof = extraProfilesMap.get(pk) || {};
+        let fallbackName = 'Unknown';
+        if (/^[0-9a-f]{64}$/.test(pk)) {
+            try {
+                fallbackName = `${nip19.npubEncode(pk).substring(0, 10)}...`;
+            } catch (_) {
+                fallbackName = `${pk.substring(0, 10)}...`;
+            }
+        }
+        return {
+            name: prof.name || prof.display_name || fallbackName,
+            picture: getAvatarUrl(prof.picture, pk),
+            isMutual: false
+        };
+    };
+}
+
+function renderThreadHeader({ rootId, rootEvent, addrInfo, modfileUrl, getAuthorInfo }) {
+    const isAddrRoot = rootId.startsWith('addr:');
+    const addrCoord = isAddrRoot ? rootId.slice(5) : null;
+
+    if (rootEvent) {
+        const rootAuthor = getAuthorInfo(rootEvent.pubkey);
+        const rootName = escapeHtml(rootAuthor.name);
+        const rootContent = parseNip27Mentions(escapeHtml(rootEvent.content || ''));
+        const rootActions = typeof renderEventActionButtons === 'function' ? renderEventActionButtons(rootEvent) : '';
+        const modfileLinkHtml = modfileUrl
+            ? `<a href="${escapeHtml(modfileUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-purple-400 hover:underline">Open in modfile.html</a>`
+            : '';
+
+        return `
+            <div class="p-3.5 rounded-xl bg-gray-900/90 border-l-2 border-purple-500 border border-gray-700/80 space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-[10px] bg-purple-950 text-purple-300 px-1.5 py-0.5 rounded font-mono">${isAddrRoot ? 'Address Root' : 'Root Thread'}</span>
+                        <span class="text-xs font-bold text-purple-300">@${rootName}</span>
+                    </div>
+                    <div class="flex items-center gap-2">${modfileLinkHtml}${rootActions}</div>
+                </div>
+                <p class="text-xs text-gray-200 line-clamp-3 whitespace-pre-wrap">${rootContent}</p>
+            </div>
+        `;
+    }
+
+    let fallbackUrl = '#';
+    let linkLabel = 'Open';
+    if (modfileUrl) {
+        fallbackUrl = modfileUrl;
+        linkLabel = 'Open in modfile.html';
+    } else if (rootId !== 'standalone' && /^[0-9a-f]{64}$/.test(rootId)) {
+        try {
+            fallbackUrl = `../note.html?nevent=${nip19.neventEncode({ id: rootId })}`;
+        } catch (_) {
+            fallbackUrl = `../note.html?id=${rootId}`;
+        }
+        linkLabel = 'Open note';
+    }
+
+    const labelText = rootId === 'standalone'
+        ? 'General Discussion'
+        : isAddrRoot
+            ? `Address: ${escapeHtml((addrInfo?.coord || addrCoord).slice(0, 28))}...`
+            : `${escapeHtml(rootId.substring(0, 14))}...`;
+
+    return `
+        <div class="px-3 py-2 rounded-xl bg-gray-900/50 border border-gray-800 text-[11px] text-gray-400 flex justify-between items-center gap-2">
+            <span>Thread Root: ${labelText}</span>
+            ${fallbackUrl !== '#' ? `<a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:underline shrink-0">${linkLabel}</a>` : ''}
+        </div>
+    `;
+}
+
+function renderCommentItem(ev, mutualSet, getAuthorInfo) {
+    const authorPk = ev.pubkey.toLowerCase();
+    const isAuthorMutual = mutualSet.has(authorPk);
+    const authorData = getAuthorInfo(authorPk);
+    const dateStr = new Date(ev.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const clientBadge = typeof getClientBadge === 'function' ? getClientBadge(ev.tags || []) : '';
+    const commentBody = parseNip27Mentions(escapeHtml(ev.content || ''));
+    const actionButtons = typeof renderEventActionButtons === 'function' ? renderEventActionButtons(ev) : '';
+    const roleBadge = !isAuthorMutual
+        ? `<span class="text-[9px] bg-blue-950 text-blue-300 border border-blue-800 px-1.5 py-0.5 rounded">Author / Reply</span>`
+        : `<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 rounded">Mutual</span>`;
+
+    return `
+        <div class="pl-4 border-l-2 border-gray-700 space-y-2 py-1">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center space-x-2.5">
+                    <img src="${escapeHtml(authorData.picture || '')}" class="w-7 h-7 rounded-full object-cover shrink-0" alt="Avatar">
+                    <div>
+                        <h4 class="text-xs font-bold text-white">${escapeHtml(authorData.name)}</h4>
+                        <span class="text-[10px] text-gray-400">${dateStr} • Conversation</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2">${clientBadge}${roleBadge}${actionButtons}</div>
+            </div>
+            <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed pl-9">${commentBody}</div>
+        </div>
+    `;
+}
+
+function renderThreadCard({ rootId, comments, parentEventsMap, addressesMap, targetRelays, mutualSet, getAuthorInfo }) {
+    const commentsHtml = comments.map(ev => renderCommentItem(ev, mutualSet, getAuthorInfo)).join('');
+    if (!commentsHtml) return null;
+
+    const addrCoord = rootId.startsWith('addr:') ? rootId.slice(5) : null;
+    const addrInfo = addrCoord ? addressesMap.get(addrCoord) : null;
+    const modfileUrl = addrInfo ? buildModfileUrl(addrInfo, targetRelays) : null;
+    const headerHtml = renderThreadHeader({
+        rootId,
+        rootEvent: parentEventsMap.get(rootId),
+        addrInfo,
+        modfileUrl,
+        getAuthorInfo
+    });
+
+    const threadCard = document.createElement('div');
+    threadCard.className = 'bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-4';
+    threadCard.innerHTML = `
+        ${headerHtml}
+        <div class="space-y-4 pt-2">
+            <h5 class="text-xs font-bold text-gray-400 uppercase tracking-wider px-1">Thread Replies</h5>
+            ${commentsHtml}
+        </div>
+    `;
+    return threadCard;
+}
+
 export async function loadCommentsData() {
     if (!Array.isArray(state.mutualPubkeys) || state.mutualPubkeys.length === 0) return;
 
@@ -539,30 +799,7 @@ export async function loadCommentsData() {
     const targetPk = state.targetPubkey?.toLowerCase();
 
     try {
-        const [mutualComments, repliedComments] = await Promise.all([
-            pool.querySync(targetRelays, { authors: state.mutualPubkeys, kinds: [1111], since: eightHoursAgo, limit: 60 }),
-            pool.querySync(targetRelays, { '#p': state.mutualPubkeys, kinds: [1111], since: eightHoursAgo, limit: 60 })
-        ]);
-
-        const uniqueEventsMap = new Map();
-        [...mutualComments, ...repliedComments].forEach(ev => {
-            if (ev?.id && (ev.kind === 1 || ev.kind === 1111)) {
-                uniqueEventsMap.set(ev.id, ev);
-            }
-        });
-
-        const relevantComments = Array.from(uniqueEventsMap.values())
-            .filter(ev => {
-                const authorPk = ev.pubkey?.toLowerCase();
-                if (!authorPk) return false;
-                const isAuthorMutual = mutualSet.has(authorPk);
-                const mentionsMutual = (ev.tags || []).some(
-                    t => t[0] === 'p' && t[1] && (mutualSet.has(t[1].toLowerCase()) || t[1].toLowerCase() === targetPk)
-                );
-                return isAuthorMutual || mentionsMutual;
-            })
-            .sort((a, b) => a.created_at - b.created_at);
-
+        const relevantComments = await fetchRelevantComments(targetRelays, state.mutualPubkeys, mutualSet, targetPk, eightHoursAgo);
         const badgeEl = document.getElementById('tabCommentsBadge');
         if (badgeEl) badgeEl.innerText = relevantComments.length;
 
@@ -574,173 +811,51 @@ export async function loadCommentsData() {
         }
 
         const referencedEventIds = new Set();
+        const referencedAddresses = new Map();
         const unknownAuthors = new Set();
         const threadsMap = new Map();
 
         relevantComments.forEach(ev => {
-            const rootTag = (ev.tags || []).find(t => (t[0] === 'E' || t[0] === 'e') && t[1]);
-            const threadRootId = rootTag ? rootTag[1].toLowerCase() : 'standalone';
-
-            if (rootTag && /^[0-9a-fA-F]{64}$/.test(rootTag[1])) {
-                referencedEventIds.add(rootTag[1].toLowerCase());
+            const { rootId, eventId, addrInfo } = extractThreadRoot(ev);
+            if (eventId) referencedEventIds.add(eventId);
+            if (addrInfo) {
+                referencedAddresses.set(addrInfo.coord, addrInfo);
+                if (!state.firstDegreeData.has(addrInfo.pubkey)) unknownAuthors.add(addrInfo.pubkey);
             }
 
             const authorPk = ev.pubkey.toLowerCase();
-            if (!state.firstDegreeData.has(authorPk)) {
-                unknownAuthors.add(authorPk);
-            }
+            if (!state.firstDegreeData.has(authorPk)) unknownAuthors.add(authorPk);
 
-            if (!threadsMap.has(threadRootId)) threadsMap.set(threadRootId, []);
-            threadsMap.get(threadRootId).push(ev);
+            if (!threadsMap.has(rootId)) threadsMap.set(rootId, []);
+            threadsMap.get(rootId).push(ev);
         });
 
-        const parentEventsMap = new Map();
-        if (referencedEventIds.size > 0) {
-            const fetchedParents = await pool.querySync(targetRelays, { ids: Array.from(referencedEventIds) });
-            fetchedParents.forEach(pe => {
-                if (pe?.id && (pe.kind === 1 || pe.kind === 1111)) {
-                    parentEventsMap.set(pe.id.toLowerCase(), pe);
-                    const peAuthor = pe.pubkey?.toLowerCase();
-                    if (peAuthor && !state.firstDegreeData.has(peAuthor)) {
-                        unknownAuthors.add(peAuthor);
-                    }
-                }
-            });
-        }
-
-        const extraProfilesMap = new Map();
-        if (unknownAuthors.size > 0) {
-            const extraProfiles = await pool.querySync(targetRelays, { authors: Array.from(unknownAuthors), kinds: [0] });
-            extraProfiles.forEach(profEv => {
-                const pk = profEv.pubkey?.toLowerCase();
-                if (!pk) return;
-                const prev = extraProfilesMap.get(pk);
-                if (!prev || (profEv.created_at ?? 0) > (prev._created_at ?? 0)) {
-                    try {
-                        const parsed = JSON.parse(profEv.content);
-                        parsed._created_at = profEv.created_at ?? 0;
-                        extraProfilesMap.set(pk, parsed);
-                    } catch (_) {}
-                }
-            });
-        }
-
-        const getAuthorInfo = (pubkey) => {
-            const pk = pubkey?.toLowerCase() || '';
-            if (state.firstDegreeData.has(pk)) return state.firstDegreeData.get(pk);
-            const prof = extraProfilesMap.get(pk) || {};
-            let fallbackName = 'Unknown';
-            if (/^[0-9a-f]{64}$/.test(pk)) {
-                try {
-                    fallbackName = `${nip19.npubEncode(pk).substring(0, 10)}...`;
-                } catch (_) {
-                    fallbackName = `${pk.substring(0, 10)}...`;
-                }
-            }
-            return {
-                name: prof.name || prof.display_name || fallbackName,
-                picture: getAvatarUrl(prof.picture, pk),
-                isMutual: false
-            };
-        };
+        const parentEventsMap = await fetchParentEventsMap(targetRelays, referencedEventIds, referencedAddresses, unknownAuthors);
+        const extraProfilesMap = await fetchExtraProfilesMap(targetRelays, unknownAuthors);
+        const getAuthorInfo = createAuthorResolver(extraProfilesMap);
 
         if (commentsContainer) commentsContainer.innerHTML = '';
 
         threadsMap.forEach((comments, rootId) => {
-            const rootEvent = parentEventsMap.get(rootId);
-            const threadCard = document.createElement('div');
-            threadCard.className = "bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-xl space-y-4";
-
-            let threadHeaderHtml = '';
-            if (rootEvent) {
-                const rootAuthor = getAuthorInfo(rootEvent.pubkey);
-                const rootName = escapeHtml(rootAuthor.name);
-                const rootContent = parseNip27Mentions(escapeHtml(rootEvent.content || ''));
-                const rootActions = typeof renderEventActionButtons === 'function' ? renderEventActionButtons(rootEvent) : '';
-
-                threadHeaderHtml = `
-                    <div class="p-3.5 rounded-xl bg-gray-900/90 border-l-2 border-purple-500 border border-gray-700/80 space-y-2">
-                        <div class="flex items-center justify-between flex-wrap gap-2">
-                            <div class="flex items-center space-x-2">
-                                <span class="text-[10px] bg-purple-950 text-purple-300 px-1.5 py-0.5 rounded font-mono">Root Thread</span>
-                                <span class="text-xs font-bold text-purple-300">@${rootName}</span>
-                            </div>
-                            ${rootActions}
-                        </div>
-                        <p class="text-xs text-gray-200 line-clamp-3 whitespace-pre-wrap">${rootContent}</p>
-                    </div>
-                `;
-            } else {
-                let fallbackUrl = '#';
-                if (rootId !== 'standalone' && /^[0-9a-f]{64}$/.test(rootId)) {
-                    try {
-                        const nevent = nip19.neventEncode({ id: rootId });
-                        fallbackUrl = `../note.html?nevent=${nevent}`;
-                    } catch (_) {
-                        fallbackUrl = `../note.html?id=${rootId}`;
-                    }
-                }
-                threadHeaderHtml = `
-                    <div class="px-3 py-2 rounded-xl bg-gray-900/50 border border-gray-800 text-[11px] text-gray-400 flex justify-between items-center">
-                        <span>Thread Root: ${rootId === 'standalone' ? 'General Discussion' : `${escapeHtml(rootId.substring(0, 14))}...`}</span>
-                        ${fallbackUrl !== '#' ? `<a href="${fallbackUrl}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:underline">↗ Apri nota</a>` : ''}
-                    </div>
-                `;
-            }
-
-            let commentsHtml = '';
-            comments.forEach(ev => {
-                const authorPk = ev.pubkey.toLowerCase();
-                const isAuthorMutual = mutualSet.has(authorPk);
-                const authorData = getAuthorInfo(authorPk);
-                const dateStr = new Date(ev.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const clientBadge = typeof getClientBadge === 'function' ? getClientBadge(ev.tags || []) : '';
-                const commentBody = parseNip27Mentions(escapeHtml(ev.content || ''));
-                const actionButtons = typeof renderEventActionButtons === 'function' ? renderEventActionButtons(ev) : '';
-
-                const roleBadge = !isAuthorMutual
-                    ? `<span class="text-[9px] bg-blue-950 text-blue-300 border border-blue-800 px-1.5 py-0.5 rounded">Author / Reply</span>`
-                    : `<span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 rounded">Mutual</span>`;
-
-                commentsHtml += `
-                    <div class="pl-4 border-l-2 border-gray-700 space-y-2 py-1">
-                        <div class="flex items-center justify-between flex-wrap gap-2">
-                            <div class="flex items-center space-x-2.5">
-                                <img src="${escapeHtml(authorData.picture || '')}" class="w-7 h-7 rounded-full object-cover shrink-0" alt="Avatar">
-                                <div>
-                                    <h4 class="text-xs font-bold text-white">${escapeHtml(authorData.name)}</h4>
-                                    <span class="text-[10px] text-gray-400">${dateStr} • Conversation</span>
-                                </div>
-                            </div>
-                            <div class="flex items-center space-x-2">
-                                ${clientBadge}
-                                ${roleBadge}
-                                ${actionButtons}
-                            </div>
-                        </div>
-                        <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed pl-9">${commentBody}</div>
-                    </div>
-                `;
+            const card = renderThreadCard({
+                rootId,
+                comments,
+                parentEventsMap,
+                addressesMap: referencedAddresses,
+                targetRelays,
+                mutualSet,
+                getAuthorInfo
             });
-
-            if (commentsHtml !== '') {
-                threadCard.innerHTML = `
-                    ${threadHeaderHtml}
-                    <div class="space-y-4 pt-2">
-                        <h5 class="text-xs font-bold text-gray-400 uppercase tracking-wider px-1">Thread Replies</h5>
-                        ${commentsHtml}
-                    </div>
-                `;
-                if (commentsContainer) commentsContainer.appendChild(threadCard);
-            }
+            if (card && commentsContainer) commentsContainer.appendChild(card);
         });
     } catch (err) {
-        console.error("Error loading comments thread:", err);
+        console.error('Error loading comments thread:', err);
         if (commentsContainer) {
             commentsContainer.innerHTML = `<p class="text-xs text-rose-400 p-4 text-center">Failed to load threaded comments from relays.</p>`;
         }
     }
 }
+
 
 // ==========================================
 // 6. METRICHE, BLOCCHI FOLLOW & EXPORT
