@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Podzone — naddr &amp; Playlist Player</title>
+<title>Podzone &amp; Playlist Player</title>
 <style>
   :root {
     --bg: #07120d;
@@ -158,7 +158,7 @@
         <input id="playlistSearchInput" type="text" placeholder="Cerca playlist per titolo o d-tag..." />
         <button id="loadPlaylistsBtn" class="secondary" type="button">Carica playlist</button>
       </div>
-      <div id="statusText" class="status">Pronto.</div>
+      <div id="statusText" class="status">Pronto. Premi "Carica playlist" o cerca un naddr.</div>
     </section>
 
     <section class="panel">
@@ -187,8 +187,8 @@
     const RELAYS = [
       'wss://relay.damus.io',
       'wss://nos.lol',
-      'wss://relay.nostr.band',
-      'wss://relay.primal.net'
+      'wss://relay.primal.net',
+      'wss://relay.ditto.pub',
     ];
 
     const state = {
@@ -203,19 +203,44 @@
       $('statusText').textContent = msg;
     }
 
-    // --- Decoder bech32 minimale per naddr1... ---
+    // --- Decoder bech32 con verifica checksum per naddr1... ---
     const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+    const BECH32_GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+
+    function bech32Polymod(values) {
+      let chk = 1;
+      for (const v of values) {
+        const top = chk >>> 25;
+        chk = ((chk & 0x1ffffff) << 5) ^ v;
+        for (let i = 0; i < 5; i++) {
+          if ((top >>> i) & 1) chk ^= BECH32_GEN[i];
+        }
+      }
+      return chk;
+    }
+
+    function bech32HrpExpand(hrp) {
+      const ret = [];
+      for (let i = 0; i < hrp.length; i++) ret.push(hrp.charCodeAt(i) >>> 5);
+      ret.push(0);
+      for (let i = 0; i < hrp.length; i++) ret.push(hrp.charCodeAt(i) & 31);
+      return ret;
+    }
+
     function bech32Decode(str) {
-      const s = str.trim().toLowerCase();
-      const pos = s.lastIndexOf('1');
-      if (pos < 1 || pos + 7 > s.length) return null;
-      const hrp = s.slice(0, pos);
+      const s = str.trim();
+      if (s !== s.toLowerCase() && s !== s.toUpperCase()) return null;
+      const lower = s.toLowerCase();
+      const pos = lower.lastIndexOf('1');
+      if (pos < 1 || pos + 7 > lower.length) return null;
+      const hrp = lower.slice(0, pos);
       const data = [];
-      for (let i = pos + 1; i < s.length; i++) {
-        const v = BECH32_CHARSET.indexOf(s[i]);
+      for (let i = pos + 1; i < lower.length; i++) {
+        const v = BECH32_CHARSET.indexOf(lower[i]);
         if (v === -1) return null;
         data.push(v);
       }
+      if (bech32Polymod(bech32HrpExpand(hrp).concat(data)) !== 1) return null;
       return { hrp, words: data.slice(0, -6) };
     }
 
@@ -252,26 +277,28 @@
       let kind = 0;
       const relays = [];
 
-      while (offset < bytes.length) {
+      while (offset + 2 <= bytes.length) {
         const type = bytes[offset++];
         const len = bytes[offset++];
+        if (offset + len > bytes.length) return null;
         const slice = bytes.subarray(offset, offset + len);
         offset += len;
         if (type === 0) identifier = decoder.decode(slice);
         else if (type === 1) relays.push(decoder.decode(slice));
         else if (type === 2) pubkey = bytesToHex(slice);
-        else if (type === 3) kind = view.getUint32(offset - len, false);
+        else if (type === 3 && len === 4) kind = view.getUint32(offset - len, false);
       }
 
       if (!pubkey || !kind) return null;
       return { identifier, pubkey, kind, relays };
     }
 
-    // --- Query Nostr su primo relay rispondente / aggregata ---
+    // --- Query Nostr aggregata con chiusura pulita ---
     function queryRelays(filter, relays = RELAYS, timeoutMs = 3500) {
       return new Promise((resolve) => {
         const events = new Map();
-        let pending = relays.length;
+        const uniqueRelays = [...new Set(relays)];
+        let pending = uniqueRelays.length;
         if (!pending) return resolve([]);
 
         const done = () => {
@@ -279,13 +306,20 @@
           if (pending <= 0) resolve(Array.from(events.values()));
         };
 
-        relays.forEach((url, idx) => {
+        uniqueRelays.forEach((url, idx) => {
           let socket;
           let finished = false;
+          let timer;
+
           const finish = () => {
             if (finished) return;
             finished = true;
-            try { socket && socket.close(); } catch (_) {}
+            clearTimeout(timer);
+            try {
+              if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+                socket.close();
+              }
+            } catch (_) {}
             done();
           };
 
@@ -295,11 +329,15 @@
             return finish();
           }
 
-          const timer = setTimeout(finish, timeoutMs);
+          timer = setTimeout(finish, timeoutMs);
           const subId = 'pz_' + idx + '_' + Math.random().toString(36).slice(2, 7);
 
           socket.onopen = () => {
-            socket.send(JSON.stringify(['REQ', subId, filter]));
+            try {
+              socket.send(JSON.stringify(['REQ', subId, filter]));
+            } catch (_) {
+              finish();
+            }
           };
           socket.onmessage = (ev) => {
             try {
@@ -307,15 +345,12 @@
               if (msg[0] === 'EVENT' && msg[2]?.id) {
                 events.set(msg[2].id, msg[2]);
               } else if (msg[0] === 'EOSE') {
-                clearTimeout(timer);
                 finish();
               }
             } catch (_) {}
           };
-          socket.onerror = () => {
-            clearTimeout(timer);
-            finish();
-          };
+          socket.onerror = finish;
+          socket.onclose = finish;
         });
       });
     }
@@ -327,11 +362,30 @@
       return '';
     }
 
+    function eventCoord(ev) {
+      const d = getTag(ev, ['d']);
+      return `${ev.kind}:${ev.pubkey}:${d}`;
+    }
+
+    function pickLatestEvents(events, keyFn) {
+      const best = new Map();
+      for (const ev of events) {
+        const key = keyFn(ev);
+        const prev = best.get(key);
+        if (!prev || (ev.created_at || 0) > (prev.created_at || 0)) {
+          best.set(key, ev);
+        }
+      }
+      return Array.from(best.values());
+    }
+
     function parseTrackEvent(ev) {
       const url = getTag(ev, ['media', 'url', 'audio', 'r']);
       if (!url) return null;
       return {
         id: ev.id,
+        pubkey: ev.pubkey,
+        created_at: ev.created_at || 0,
         title: getTag(ev, ['title', 'name']) || 'Traccia senza titolo',
         url
       };
@@ -343,7 +397,14 @@
       const refs = (ev.tags || [])
         .filter((t) => t[0] === 'a' && t[1])
         .map((t) => t[1]);
-      return { id: ev.id, d, title, refs };
+      return {
+        id: ev.id,
+        pubkey: ev.pubkey,
+        created_at: ev.created_at || 0,
+        d,
+        title,
+        refs
+      };
     }
 
     async function resolvePlaylistTracks(playlist) {
@@ -363,11 +424,11 @@
         '#d': dTags
       });
 
+      const latestEvents = pickLatestEvents(events, eventCoord);
       const byCoord = new Map();
-      for (const ev of events) {
-        const d = getTag(ev, ['d']);
+      for (const ev of latestEvents) {
         const track = parseTrackEvent(ev);
-        if (track) byCoord.set(`${ev.kind}:${ev.pubkey}:${d}`, track);
+        if (track) byCoord.set(eventCoord(ev), track);
       }
 
       const ordered = [];
@@ -384,16 +445,32 @@
 
     function renderQueue() {
       const el = $('queueList');
+      el.innerHTML = '';
       if (!state.queue.length) {
-        el.innerHTML = '<div class="status">Coda vuota.</div>';
+        const empty = document.createElement('div');
+        empty.className = 'status';
+        empty.textContent = 'Coda vuota.';
+        el.appendChild(empty);
         return;
       }
-      el.innerHTML = state.queue.map((t, i) => `
-        <div class="queue-item ${i === state.currentIndex ? 'active' : ''}">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${escapeHtml(t.title)}</span>
-          <button type="button" class="secondary" onclick="playIndex(${i})">▶</button>
-        </div>
-      `).join('');
+
+      state.queue.forEach((t, i) => {
+        const item = document.createElement('div');
+        item.className = `queue-item ${i === state.currentIndex ? 'active' : ''}`;
+
+        const label = document.createElement('span');
+        label.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        label.textContent = `${i + 1}. ${t.title}`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'secondary';
+        btn.textContent = '▶';
+        btn.addEventListener('click', () => playIndex(i));
+
+        item.append(label, btn);
+        el.appendChild(item);
+      });
     }
 
     function playIndex(idx) {
@@ -404,8 +481,9 @@
       $('nowMeta').textContent = `Brano ${idx + 1} di ${state.queue.length}`;
       const audio = $('audioPlayer');
       audio.src = track.url;
-      audio.play().catch(() => {});
-      $('toggleBtn').textContent = 'Pausa';
+      audio.play().catch(() => {
+        setStatus('Impossibile avviare la riproduzione (controlla URL o autoplay).');
+      });
       renderQueue();
     }
 
@@ -428,18 +506,36 @@
       );
 
       const grid = $('playlistsGrid');
+      grid.innerHTML = '';
       if (!filtered.length) {
-        grid.innerHTML = '<div class="status">Nessuna playlist corrispondente.</div>';
+        const empty = document.createElement('div');
+        empty.className = 'status';
+        empty.textContent = 'Nessuna playlist corrispondente.';
+        grid.appendChild(empty);
         return;
       }
 
-      grid.innerHTML = filtered.map((p) => `
-        <div class="card">
-          <div class="card-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</div>
-          <div class="card-meta">${p.refs.length} riferimenti · d:${escapeHtml(p.d || '-')}</div>
-          <button type="button" onclick="openPlaylist('${p.id}')">▶ Ascolta playlist</button>
-        </div>
-      `).join('');
+      filtered.forEach((p) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const title = document.createElement('div');
+        title.className = 'card-title';
+        title.title = p.title;
+        title.textContent = p.title;
+
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+        meta.textContent = `${p.refs.length} riferimenti · d:${p.d || '-'}`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '▶ Ascolta playlist';
+        btn.addEventListener('click', () => openPlaylist(p.id));
+
+        card.append(title, meta, btn);
+        grid.appendChild(card);
+      });
     }
 
     async function openPlaylist(id) {
@@ -451,77 +547,95 @@
     }
 
     async function loadPlaylists() {
+      const btn = $('loadPlaylistsBtn');
+      btn.disabled = true;
       setStatus('Cerco playlist (kind 34139)...');
-      const events = await queryRelays({ kinds: [34139], limit: 40 });
-      const map = new Map();
-      for (const ev of events) {
-        const pl = parsePlaylistEvent(ev);
-        map.set(pl.d || pl.id, pl);
+      try {
+        const events = await queryRelays({ kinds: [34139], limit: 40 });
+        const latest = pickLatestEvents(events, (ev) => eventCoord(ev) || ev.id);
+        state.playlists = latest
+          .map(parsePlaylistEvent)
+          .sort((a, b) => b.created_at - a.created_at);
+        renderPlaylists();
+        setStatus(`Trovate ${state.playlists.length} playlist.`);
+      } finally {
+        btn.disabled = false;
       }
-      state.playlists = Array.from(map.values());
-      renderPlaylists();
-      setStatus(`Trovate ${state.playlists.length} playlist.`);
     }
 
     async function handleNaddrSearch() {
       const raw = $('naddrInput').value.trim();
       const info = decodeNaddr(raw);
       if (!info) {
-        setStatus('naddr non valido.');
+        setStatus('naddr non valido o checksum errato.');
         return;
       }
 
-      const relays = info.relays.length ? [...new Set([...info.relays, ...RELAYS])] : RELAYS;
-      setStatus(`Cerco kind ${info.kind}...`);
+      const btn = $('loadNaddrBtn');
+      btn.disabled = true;
+      try {
+        const relays = info.relays.length ? [...new Set([...info.relays, ...RELAYS])] : RELAYS;
+        setStatus(`Cerco kind ${info.kind}...`);
 
-      const events = await queryRelays({
-        kinds: [info.kind],
-        authors: [info.pubkey],
-        ...(info.identifier ? { '#d': [info.identifier] } : {}),
-        limit: 5
-      }, relays);
+        const events = await queryRelays({
+          kinds: [info.kind],
+          authors: [info.pubkey],
+          ...(info.identifier ? { '#d': [info.identifier] } : {}),
+          limit: 5
+        }, relays);
 
-      if (!events.length) {
-        setStatus('Nessun evento trovato per questo naddr.');
-        return;
-      }
-
-      const ev = events[0];
-      if (info.kind === 34139) {
-        const pl = parsePlaylistEvent(ev);
-        state.playlists = [pl, ...state.playlists.filter((x) => x.id !== pl.id)];
-        renderPlaylists();
-        const tracks = await resolvePlaylistTracks(pl);
-        setQueueAndPlay(tracks, pl.title);
-      } else {
-        const track = parseTrackEvent(ev);
-        if (!track) {
-          setStatus('Evento trovato ma senza URL audio.');
+        const matching = events.filter((ev) => !info.identifier || getTag(ev, ['d']) === info.identifier);
+        if (!matching.length) {
+          setStatus('Nessun evento trovato per questo naddr.');
           return;
         }
-        setQueueAndPlay([track], track.title);
-      }
-    }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[c]));
+        matching.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+        const ev = matching[0];
+
+        if (info.kind === 34139) {
+          const pl = parsePlaylistEvent(ev);
+          const key = eventCoord(ev);
+          state.playlists = [
+            pl,
+            ...state.playlists.filter((x) => `${info.kind}:${x.pubkey}:${x.d}` !== key)
+          ];
+          renderPlaylists();
+          const tracks = await resolvePlaylistTracks(pl);
+          setQueueAndPlay(tracks, pl.title);
+        } else {
+          const track = parseTrackEvent(ev);
+          if (!track) {
+            setStatus('Evento trovato ma senza URL audio.');
+            return;
+          }
+          setQueueAndPlay([track], track.title);
+        }
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     $('loadNaddrBtn').addEventListener('click', handleNaddrSearch);
     $('loadPlaylistsBtn').addEventListener('click', loadPlaylists);
     $('playlistSearchInput').addEventListener('input', renderPlaylists);
 
+    const audio = $('audioPlayer');
+    audio.addEventListener('play', () => { $('toggleBtn').textContent = 'Pausa'; });
+    audio.addEventListener('pause', () => { $('toggleBtn').textContent = 'Play'; });
+    audio.addEventListener('error', () => {
+      if (!audio.src) return;
+      setStatus('Errore riproduzione audio (URL non valido, CORS o file non disponibile).');
+    });
+
     $('toggleBtn').addEventListener('click', () => {
-      const audio = $('audioPlayer');
       if (!audio.src && state.queue.length) return playIndex(0);
       if (audio.paused) {
-        audio.play().catch(() => {});
-        $('toggleBtn').textContent = 'Pausa';
+        audio.play().catch(() => {
+          setStatus('Impossibile avviare la riproduzione.');
+        });
       } else {
         audio.pause();
-        $('toggleBtn').textContent = 'Play';
       }
     });
 
@@ -535,7 +649,7 @@
       playIndex((state.currentIndex + 1) % state.queue.length);
     });
 
-    $('audioPlayer').addEventListener('ended', () => {
+    audio.addEventListener('ended', () => {
       if (state.currentIndex + 1 < state.queue.length) {
         playIndex(state.currentIndex + 1);
       } else {
@@ -543,10 +657,8 @@
       }
     });
 
-    window.playIndex = playIndex;
-    window.openPlaylist = openPlaylist;
-
-    loadPlaylists();
+    renderQueue();
+    renderPlaylists();
   </script>
 </body>
 </html>
