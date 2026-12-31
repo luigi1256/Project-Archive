@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Follow Manager — kind 3 (NIP-07)</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --panel: #161922;
+      --panel-2: #1c202c;
+      --border: #2a3040;
+      --text: #eef1f7;
+      --muted: #98a2b3;
+      --accent: #7c5cff;
+      --danger: #e55353;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 24px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, button {
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; font-size: 0.94rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 14px;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .tag {
+      font-size: 0.82rem; padding: 4px 10px; border-radius: 999px;
+      background: var(--panel-2); color: #d5dce8; border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .status { margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Follow Manager (kind 3)</h1>
+        <div class="muted" id="userLabel">Non connesso (NIP-07)</div>
+      </div>
+      <div class="row">
+        <button id="connectBtn" class="primary">Connetti NIP-07</button>
+        <button id="reloadBtn" disabled>Ricarica kind 3</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <input id="relaysInput" style="width:100%"
+        value="wss://relay.damus.io, wss://nos.lol, wss://offchain.pub"
+        placeholder="Relay separati da virgola" />
+      <div class="status" id="status"></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <strong>Lista seguiti (replaceable)</strong>
+        <span class="muted" id="countLabel">0 / 256</span>
+      </div>
+
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="npubInput" type="text" style="flex:1; min-width:220px"
+          placeholder="npub1... o hex pubkey" />
+        <input id="petnameInput" type="text" style="width:170px"
+          placeholder="Nome (opz.)" />
+        <button type="button" id="addBtn" class="primary" disabled>Aggiungi</button>
+      </div>
+
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="fileInput" type="file" accept=".txt,.csv,.json,text/*" />
+        <button type="button" id="importBtn" disabled>Importa file</button>
+        <button type="button" id="publishBtn" class="primary" disabled>Pubblica kind 3</button>
+        <button type="button" id="exportTxtBtn" disabled>Esporta TXT</button>
+        <button type="button" id="exportJsonBtn" disabled>Esporta JSON</button>
+      </div>
+
+      <div class="muted" id="filePreview">Nessun file selezionato.</div>
+      <div id="followList" class="tags"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { SimplePool, nip19 } from "https://esm.sh/nostr-tools@2.10.4";
+
+    const KIND_CONTACTS = 3;
+    const MAX_FOLLOWS = 256;
+
+    const pool = new SimplePool();
+    let pubkey = null;
+    let contactEvent = null;
+    let followEntries = []; // [{ pubkey, relay, petname }]
+    let pendingFilePubkeys = [];
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg) => { $("status").textContent = msg; };
+
+    function getRelays() {
+      return $("relaysInput").value
+        .split(",")
+        .map((r) => r.trim())
+        .filter((r) => r.startsWith("wss://") || r.startsWith("ws://"));
+    }
+
+    function shortNpub(pk) {
+      try {
+        const npub = nip19.npubEncode(pk);
+        return `${npub.slice(0, 12)}…${npub.slice(-6)}`;
+      } catch {
+        return `${pk.slice(0, 8)}…`;
+      }
+    }
+
+    function decodePubkey(raw) {
+      const s = raw.trim();
+      if (!s) return null;
+      if (/^[0-9a-fA-F]{64}$/.test(s)) return s.toLowerCase();
+      if (s.startsWith("npub1")) {
+        try {
+          const decoded = nip19.decode(s);
+          if (decoded.type === "npub" && typeof decoded.data === "string") {
+            return decoded.data.toLowerCase();
+          }
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    function extractPubkeysFromText(text) {
+      const found = new Set();
+      const npubMatches = text.match(/npub1[0-9acdefghjklmnpqrstuvwxyz]{20,}/gi) || [];
+      for (const m of npubMatches) {
+        const pk = decodePubkey(m);
+        if (pk) found.add(pk);
+      }
+      const hexMatches = text.match(/\b[0-9a-fA-F]{64}\b/g) || [];
+      for (const h of hexMatches) found.add(h.toLowerCase());
+      return [...found];
+    }
+
+    function render() {
+      const enabled = Boolean(pubkey);
+      $("reloadBtn").disabled = !enabled;
+      $("addBtn").disabled = !enabled;
+      $("importBtn").disabled = !enabled || pendingFilePubkeys.length === 0;
+      $("publishBtn").disabled = !enabled;
+      $("exportTxtBtn").disabled = followEntries.length === 0;
+      $("exportJsonBtn").disabled = followEntries.length === 0;
+      $("countLabel").textContent = `${followEntries.length} / ${MAX_FOLLOWS}`;
+
+      const list = $("followList");
+      list.innerHTML = "";
+      for (const entry of followEntries) {
+        const chip = document.createElement("span");
+        chip.className = "tag";
+        chip.title = "Clicca per rimuovere dalla bozza";
+        chip.textContent = entry.petname
+          ? `${entry.petname} (${shortNpub(entry.pubkey)}) ×`
+          : `${shortNpub(entry.pubkey)} ×`;
+        chip.onclick = () => {
+          followEntries = followEntries.filter((x) => x.pubkey !== entry.pubkey);
+          render();
+        };
+        list.appendChild(chip);
+      }
+    }
+
+    function mergePubkeys(newPubkeys, defaultPetname = "") {
+      const existing = new Set(followEntries.map((e) => e.pubkey));
+      let added = 0;
+      let skippedCap = 0;
+      for (const pk of newPubkeys) {
+        if (existing.has(pk)) continue;
+        if (followEntries.length >= MAX_FOLLOWS) {
+          skippedCap++;
+          continue;
+        }
+        followEntries.push({ pubkey: pk, relay: "", petname: defaultPetname });
+        existing.add(pk);
+        added++;
+      }
+      render();
+      return { added, skippedCap };
+    }
+
+    async function loadContacts() {
+      if (!pubkey) return;
+      const relays = getRelays();
+      setStatus("Caricamento kind 3...");
+      const events = await pool.querySync(relays, {
+        kinds: [KIND_CONTACTS],
+        authors: [pubkey],
+        limit: 5,
+      });
+      contactEvent = events.sort((a, b) => b.created_at - a.created_at)[0] || null;
+      const entries = contactEvent
+        ? contactEvent.tags
+            .filter((t) => t[0] === "p" && t[1])
+            .map((t) => ({
+              pubkey: t[1].toLowerCase(),
+              relay: t[2] || "",
+              petname: t[3] || "",
+            }))
+        : [];
+      const seen = new Set();
+      followEntries = entries
+        .filter((e) => (seen.has(e.pubkey) ? false : (seen.add(e.pubkey), true)))
+        .slice(0, MAX_FOLLOWS);
+      render();
+      setStatus(`Caricati ${followEntries.length} follow (max ${MAX_FOLLOWS}).`);
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    $("connectBtn").onclick = async () => {
+      if (!window.nostr?.getPublicKey || !window.nostr?.signEvent) {
+        return alert("Estensione NIP-07 non rilevata.");
+      }
+      pubkey = await window.nostr.getPublicKey();
+      $("userLabel").textContent = `Connesso: ${shortNpub(pubkey)}`;
+      await loadContacts();
+    };
+
+    $("reloadBtn").onclick = loadContacts;
+
+    $("addBtn").onclick = () => {
+      const pk = decodePubkey($("npubInput").value);
+      if (!pk) return setStatus("npub o hex pubkey non valido.");
+      const petname = $("petnameInput").value.trim();
+      const { added, skippedCap } = mergePubkeys([pk], petname);
+      $("npubInput").value = "";
+      $("petnameInput").value = "";
+      if (skippedCap) setStatus(`Limite ${MAX_FOLLOWS} follow raggiunto.`);
+      else if (added) setStatus(`Aggiunto ${shortNpub(pk)} alla bozza.`);
+      else setStatus("Pubkey già presente.");
+    };
+
+    $("fileInput").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      pendingFilePubkeys = extractPubkeysFromText(text);
+      $("filePreview").textContent = `File "${file.name}": ${pendingFilePubkeys.length} pubkey trovate.`;
+      render();
+    };
+
+    $("importBtn").onclick = () => {
+      if (!pendingFilePubkeys.length) return;
+      const { added, skippedCap } = mergePubkeys(pendingFilePubkeys);
+      setStatus(`Importati ${added} follow${skippedCap ? ` (${skippedCap} ignorati per limite ${MAX_FOLLOWS})` : ""}.`);
+    };
+
+    $("publishBtn").onclick = async () => {
+      if (!pubkey) return;
+      const relays = getRelays();
+      const otherTags = (contactEvent?.tags || []).filter((t) => t[0] !== "p");
+      const pTags = followEntries.slice(0, MAX_FOLLOWS).map((e) => {
+        const tag = ["p", e.pubkey];
+        if (e.relay || e.petname) tag.push(e.relay || "");
+        if (e.petname) tag.push(e.petname);
+        return tag;
+      });
+      const now = Math.floor(Date.now() / 1000);
+      setStatus("Firma e pubblicazione kind 3...");
+      const signed = await window.nostr.signEvent({
+        kind: KIND_CONTACTS,
+        created_at: now,
+        tags: [...otherTags, ...pTags],
+        content: contactEvent?.content ?? "",
+      });
+      await Promise.allSettled(pool.publish(relays, signed));
+      contactEvent = signed;
+      setStatus(`Pubblicato kind 3 con ${pTags.length} follow.`);
+    };
+
+    $("exportTxtBtn").onclick = () => {
+      const lines = followEntries.map((e) => nip19.npubEncode(e.pubkey));
+      downloadFile("follows-kind3.txt", lines.join("\n") + "\n", "text/plain;charset=utf-8");
+    };
+
+    $("exportJsonBtn").onclick = () => {
+      const payload = followEntries.map((e) => ({
+        npub: nip19.npubEncode(e.pubkey),
+        pubkey: e.pubkey,
+        relay: e.relay,
+        petname: e.petname,
+      }));
+      downloadFile("follows-kind3.json", JSON.stringify(payload, null, 2), "application/json");
+    };
+
+    render();
+  </script>
+</body>
+</html>

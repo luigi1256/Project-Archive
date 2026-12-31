@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NIP-B0 URL Card</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --panel: #161922;
+      --panel-2: #1c202c;
+      --border: #2a3040;
+      --text: #eef1f7;
+      --muted: #98a2b3;
+      --accent: #7c5cff;
+      --danger: #e55353;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, textarea, button {
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; font-size: 0.94rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { border-color: var(--danger); color: #ffb0b0; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; margin-bottom: 14px;
+    }
+    .hero-url {
+      font-size: 0.85rem; color: var(--muted); word-break: break-all;
+      margin-top: 6px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .tag {
+      font-size: 0.8rem; padding: 3px 9px; border-radius: 999px;
+      background: var(--panel-2); color: #d5dce8; border: 1px solid var(--border);
+    }
+    .pill {
+      font-size: 0.78rem; padding: 3px 9px; border-radius: 999px;
+      background: #23283a; color: #c7d2fe;
+    }
+    .note-card {
+      background: #12151c; border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-top: 10px;
+    }
+    .note-head {
+      display: flex; justify-content: space-between; gap: 8px;
+      align-items: center; margin-bottom: 6px;
+    }
+    textarea { width: 100%; min-height: 76px; resize: vertical; }
+    .status { margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+    a.link { color: #b4a5ff; text-decoration: none; }
+    a.link:hover { text-decoration: underline; }
+    details > summary { cursor: pointer; color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="row">
+        <button id="connectBtn" class="primary">Connetti NIP-07</button>
+        <span class="muted" id="userLabel">Ospite</span>
+      </div>
+      <div class="row">
+        <select id="scopeSelect">
+          <option value="all">Tutti</option>
+          <option value="follows">Seguiti (max 256)</option>
+          <option value="mine">Solo me</option>
+        </select>
+        <button id="copyShareBtn" type="button">Copia link card</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <form id="lookupForm" class="row">
+        <input id="urlInput" type="text" required style="flex:1; min-width:240px"
+          placeholder="Incolla un URL per aprire la card..." />
+        <button type="submit" class="primary">Apri card</button>
+      </form>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card" id="heroCard">
+      <div class="row" style="justify-content: space-between; align-items: start;">
+        <div>
+          <h1 id="heroTitle">Nessun URL selezionato</h1>
+          <div class="hero-url" id="heroUrl">—</div>
+        </div>
+        <span class="pill" id="countPill">0 eventi</span>
+      </div>
+      <div class="tags" id="heroTags"></div>
+      <div class="row" style="margin-top:14px;">
+        <a id="openExternal" class="link" href="#" target="_blank" rel="noopener noreferrer">Apri sito esterno ↗</a>
+        <button id="toggleEditorBtn" type="button" disabled>Salva / Modifica mio bookmark</button>
+      </div>
+
+      <form id="editorForm" style="display:none; margin-top:14px; border-top:1px solid var(--border); padding-top:14px;">
+        <div class="row" style="margin-bottom:8px;">
+          <input id="editTitle" type="text" style="flex:1; min-width:200px" placeholder="Titolo" />
+          <input id="editTags" type="text" style="flex:1; min-width:200px" placeholder="Tag (virgola)" />
+        </div>
+        <textarea id="editNote" placeholder="Nota o estratto per kind 39701..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button type="submit" class="primary">Pubblica kind 39701</button>
+          <button type="button" id="deleteMineBtn" class="danger" style="display:none;">Elimina mio</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="muted" style="margin-bottom:6px;">Annotazioni & salvataggi (kind 39701)</div>
+      <div id="entriesList"><div class="muted">Inserisci un URL per caricare le card.</div></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Relay configurati</summary>
+        <div style="margin-top:10px;">
+          <input id="relaysInput" style="width:100%"
+            value="wss://relay.damus.io, wss://nos.lol, wss://relay.nostr.band, wss://offchain.pub" />
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script type="module">
+    import { SimplePool, nip19 } from "https://esm.sh/nostr-tools@2.10.4";
+
+    const KIND_CONTACTS = 3;
+    const KIND_DELETE = 5;
+    const KIND_BOOKMARK = 39701;
+    const MAX_FOLLOWS = 256;
+
+    const pool = new SimplePool();
+    let pubkey = null;
+    let followsCache = null;
+    let currentUrl = "";
+    let currentEvents = [];
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg) => { $("status").textContent = msg; };
+
+    function getRelays() {
+      return $("relaysInput").value
+        .split(",")
+        .map((r) => r.trim())
+        .filter((r) => r.startsWith("wss://") || r.startsWith("ws://"));
+    }
+
+    function normalizeUrlForD(rawUrl) {
+      try {
+        const u = new URL(rawUrl.trim());
+        const path = u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "");
+        return `${u.host.toLowerCase()}${path}${u.search}`;
+      } catch {
+        return rawUrl.trim();
+      }
+    }
+
+    function dTagCandidates(rawUrl) {
+      const trimmed = rawUrl.trim();
+      const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      const set = new Set([trimmed]);
+      try {
+        const u = new URL(withScheme);
+        const host = u.host.toLowerCase();
+        const hostNoWww = host.replace(/^www\./, "");
+        const path = u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "");
+        for (const base of [`${host}${path}${u.search}`, `${hostNoWww}${path}${u.search}`]) {
+          for (const prefix of ["", "https://", "http://"]) {
+            for (const suffix of ["", "/"]) {
+              set.add(`${prefix}${base}${suffix}`);
+            }
+          }
+        }
+      } catch {
+        const stripped = trimmed.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+        set.add(stripped);
+        set.add(`https://${stripped}`);
+      }
+      return [...set];
+    }
+
+    function tagVal(ev, k) {
+      return ev.tags.find((t) => t[0] === k)?.[1] ?? "";
+    }
+
+    function tagList(ev, k) {
+      return ev.tags.filter((t) => t[0] === k).map((t) => t[1]);
+    }
+
+    function shortNpub(pk) {
+      try {
+        const npub = nip19.npubEncode(pk);
+        return `${npub.slice(0, 12)}…${npub.slice(-6)}`;
+      } catch {
+        return `${pk.slice(0, 8)}…`;
+      }
+    }
+
+    async function fetchFollows(relays, authorPubkey) {
+      if (followsCache) return followsCache;
+      const events = await pool.querySync(relays, {
+        kinds: [KIND_CONTACTS],
+        authors: [authorPubkey],
+        limit: 5,
+      });
+      const latest = events.sort((a, b) => b.created_at - a.created_at)[0];
+      const list = latest
+        ? [...new Set(latest.tags.filter((t) => t[0] === "p" && t[1]).map((t) => t[1]))].slice(0, MAX_FOLLOWS)
+        : [];
+      followsCache = list;
+      return list;
+    }
+
+    async function loadCard(rawUrl) {
+      const trimmed = rawUrl.trim();
+      if (!trimmed) return;
+      currentUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      $("urlInput").value = currentUrl;
+
+      const scope = $("scopeSelect").value;
+      const relays = getRelays();
+      const filter = { kinds: [KIND_BOOKMARK], "#d": dTagCandidates(currentUrl) };
+
+      if (scope === "mine") {
+        if (!pubkey) return setStatus("Connetti NIP-07 per lo scope Solo me.");
+        filter.authors = [pubkey];
+      } else if (scope === "follows") {
+        if (!pubkey) return setStatus("Connetti NIP-07 per lo scope Seguiti.");
+        setStatus("Lettura seguiti (max 256)...");
+        const follows = await fetchFollows(relays, pubkey);
+        if (!follows.length) {
+          currentEvents = [];
+          renderCard();
+          return setStatus("Nessun seguito trovato su kind 3.");
+        }
+        filter.authors = follows;
+      }
+
+      setStatus("Interrogazione relay...");
+      const rawEvents = await pool.querySync(relays, filter);
+      const latest = new Map();
+      for (const ev of rawEvents) {
+        const d = tagVal(ev, "d");
+        if (!d) continue;
+        const key = `${ev.pubkey}:${d}`;
+        const prev = latest.get(key);
+        if (!prev || ev.created_at > prev.created_at) latest.set(key, ev);
+      }
+      currentEvents = [...latest.values()].sort((a, b) => b.created_at - a.created_at);
+      renderCard();
+      setStatus(`Card caricata: ${currentEvents.length} eventi (scope: ${scope}).`);
+    }
+
+    function renderCard() {
+      const mine = pubkey ? currentEvents.find((e) => e.pubkey === pubkey) : null;
+      const bestTitle = mine ? tagVal(mine, "title") : (currentEvents[0] ? tagVal(currentEvents[0], "title") : "");
+
+      $("heroTitle").textContent = bestTitle || normalizeUrlForD(currentUrl) || "Nessun URL selezionato";
+      $("heroUrl").textContent = currentUrl || "—";
+      $("openExternal").href = currentUrl || "#";
+      $("countPill").textContent = `${currentEvents.length} eventi`;
+      $("toggleEditorBtn").disabled = !pubkey || !currentUrl;
+      $("deleteMineBtn").style.display = mine ? "inline-block" : "none";
+
+      const tags = [...new Set(currentEvents.flatMap((e) => tagList(e, "t")))];
+      $("heroTags").innerHTML = tags.map((t) => `<span class="tag">#${t}</span>`).join("");
+
+      if (mine) {
+        $("editTitle").value = tagVal(mine, "title");
+        $("editTags").value = tagList(mine, "t").join(", ");
+        $("editNote").value = mine.content || "";
+      } else {
+        $("editTitle").value = bestTitle;
+        $("editTags").value = "";
+        $("editNote").value = "";
+      }
+
+      const list = $("entriesList");
+      if (!currentEvents.length) {
+        list.innerHTML = `<div class="muted">Nessun bookmark kind 39701 trovato per questo URL.</div>`;
+        return;
+      }
+
+      list.innerHTML = "";
+      for (const ev of currentEvents) {
+        const div = document.createElement("div");
+        div.className = "note-card";
+        const date = new Date(ev.created_at * 1000).toLocaleString("it-IT");
+        const evTags = tagList(ev, "t");
+        div.innerHTML = `
+          <div class="note-head">
+            <span class="pill">${pubkey && ev.pubkey === pubkey ? "Tu" : shortNpub(ev.pubkey)}</span>
+            <span class="muted">${date}</span>
+          </div>
+          <div>${ev.content ? ev.content.replace(/</g, "&lt;") : `<span class="muted">Nessuna nota</span>`}</div>
+          ${evTags.length ? `<div class="tags">${evTags.map((t) => `<span class="tag">#${t}</span>`).join("")}</div>` : ""}
+        `;
+        list.appendChild(div);
+      }
+    }
+
+    async function publishEvent(unsignedEvent) {
+      const signed = await window.nostr.signEvent(unsignedEvent);
+      await Promise.allSettled(pool.publish(getRelays(), signed));
+      return signed;
+    }
+
+    $("connectBtn").onclick = async () => {
+      if (!window.nostr?.getPublicKey || !window.nostr?.signEvent) {
+        return alert("Estensione NIP-07 non rilevata.");
+      }
+      pubkey = await window.nostr.getPublicKey();
+      followsCache = null;
+      $("userLabel").textContent = shortNpub(pubkey);
+      renderCard();
+      if (currentUrl) loadCard(currentUrl);
+    };
+
+    $("lookupForm").onsubmit = (e) => {
+      e.preventDefault();
+      loadCard($("urlInput").value);
+    };
+
+    $("scopeSelect").onchange = () => {
+      if (currentUrl) loadCard(currentUrl);
+    };
+
+    $("toggleEditorBtn").onclick = () => {
+      const f = $("editorForm");
+      f.style.display = f.style.display === "none" ? "block" : "none";
+    };
+
+    $("editorForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!pubkey || !currentUrl) return;
+      const d = normalizeUrlForD(currentUrl);
+      const title = $("editTitle").value.trim() || currentUrl;
+      const tags = $("editTags").value.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+      const content = $("editNote").value.trim();
+      const now = Math.floor(Date.now() / 1000);
+
+      setStatus("Firma e pubblicazione kind 39701...");
+      await publishEvent({
+        kind: KIND_BOOKMARK,
+        created_at: now,
+        tags: [["d", d], ["title", title], ["published_at", String(now)], ...tags.map((t) => ["t", t])],
+        content,
+      });
+      $("editorForm").style.display = "none";
+      await loadCard(currentUrl);
+    };
+
+    $("deleteMineBtn").onclick = async () => {
+      if (!pubkey || !currentUrl) return;
+      const mine = currentEvents.find((e) => e.pubkey === pubkey);
+      const d = mine ? tagVal(mine, "d") : normalizeUrlForD(currentUrl);
+      const now = Math.floor(Date.now() / 1000);
+      await publishEvent({
+        kind: KIND_DELETE,
+        created_at: now,
+        tags: [["a", `${KIND_BOOKMARK}:${pubkey}:${d}`], ["k", String(KIND_BOOKMARK)]],
+        content: "Eliminato da URL Card",
+      });
+      $("editorForm").style.display = "none";
+      await loadCard(currentUrl);
+    };
+
+    $("copyShareBtn").onclick = async () => {
+      if (!currentUrl) return;
+      const share = `${location.origin}${location.pathname}?url=${encodeURIComponent(currentUrl)}&scope=${$("scopeSelect").value}`;
+      await navigator.clipboard?.writeText(share);
+      setStatus("Link della card copiato.");
+    };
+
+    const params = new URLSearchParams(location.search);
+    const initialScope = params.get("scope");
+    if (initialScope && ["all", "follows", "mine"].includes(initialScope)) {
+      $("scopeSelect").value = initialScope;
+    }
+    const initialUrl = params.get("url") || decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (initialUrl) loadCard(initialUrl);
+  </script>
+</body>
+</html>

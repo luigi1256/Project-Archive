@@ -421,27 +421,46 @@
             const lower = event.content.toLowerCase();
             return lower.includes('.mp3') || lower.includes('.wav') || lower.includes('.m4a') || lower.includes('audio');
         }
+    
+        window.openReplyPage = function(targetId, rootId, authorPubkey) {
+  const clean = (value) => String(value || '').trim().replace(/^nostr:/i, '');
+  const target = clean(targetId);
+  if (!target) return;
 
-        function openReplyPage(targetId, rootId, authorPubkey, baseUrl = 'https://esempio.com/comment.html') {
-            const clean = (v) => String(v || '').trim().replace(/^nostr:/i, '');                              
-            const target = clean(targetId);                                                                   
-            const root = clean(rootId || target);                                                             
-            const author = clean(authorPubkey);                                                               
-            if (!target) return;                                                                              
-            const url = new URL('https://luigi1256.github.io/Project-work/comment.html');                     
-            url.searchParams.set('nevent', target);                                                           
-            if (root && root !== target) {                                                                    
-                url.searchParams.set('root', root);                                                           
-            }                                                                                                 
-                                                                                                              
-                                                                                                              
-            if (author) {                                                                                     
-                url.searchParams.set('author', author);                                                       
-            }                                                                                                 
-                                                                                                              
-                                                                                                              
-            window.location.href = url.toString();                                                            
-        }                                                                                                                                                                                                                                                                                                       
+  const author = clean(authorPubkey);
+  const relays = Array.isArray(window.globalSelectedRelays)
+    ? window.globalSelectedRelays
+    : (typeof globalSelectedRelays !== 'undefined' && Array.isArray(globalSelectedRelays)
+        ? globalSelectedRelays
+        : []);
+
+  const cleanRelays = Array.from(
+    new Set(
+      relays
+        .map((r) => String(r || '').trim().replace(/\/+$/, ''))
+        .filter((r) => /^wss?:\/\//i.test(r))
+    )
+  ).slice(0, 5);
+
+  let nevent = target;
+
+  if (!/^nevent1[0-9a-z]+$/i.test(target)) {
+    const payload = { id: target };
+    if (cleanRelays.length > 0) payload.relays = cleanRelays;
+    if (/^[0-9a-f]{64}$/i.test(author)) payload.author = author.toLowerCase();
+
+    if (typeof nip19 !== 'undefined' && typeof nip19.neventEncode === 'function') {
+      nevent = nip19.neventEncode(payload);
+    } else {
+      console.warn('nip19.neventEncode non disponibile: passo l\'ID grezzo.');
+    }
+  }
+
+  const url = new URL('https://luigi1256.github.io/Project-work/comment.html');
+  url.searchParams.set('nevent', nevent);
+  window.location.href = url.toString();
+};
+
                                                                                                                                      
         function renderFeedSection(feedContainerId, galleryContainerId, events, emptyMessage) {
     const feedGrid = document.getElementById(feedContainerId);
@@ -518,7 +537,7 @@
             ${mediaHtml}
 
             <div class="px-4 py-3 flex items-center gap-2 border-t border-gray-800/60">
-                <button onclick="openReplyPage(decodeURIComponent('${event.id}'),decodeURIComponent('${rootId}'), decodeURIComponent('${event.pubkey}'))" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">💬 Commnent</button>
+                <button onclick="openReplyPage('${nevent}', '${rootId}', '${event.pubkey}')" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">💬 Comment</button>
                 <button onclick="openZapModal('${event.pubkey}', '${event.id}')" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">⚡ Pay</button>
                 <button onclick="sendLike('${event.id}','${event.kind}' ,'${event.pubkey}')" class="text-xs font-mono text-zinc-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 transition-colors cursor-pointer">❤️ Like</button>
             </div>
@@ -647,7 +666,6 @@
         }
 
         window.openZapModal = openZapModal;
-        window.openReplyPage =openReplyPage;
         window.sendLike = async (targetId,targetk, targetAuthorPubkey) => { 
         await sendLike(INITIAL_RELAYS, targetId,targetk, targetAuthorPubkey);
         }

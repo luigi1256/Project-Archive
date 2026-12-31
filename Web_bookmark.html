@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NIP-B0 Bookmarks (kind 39701)</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --border: #282d3a;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #7c5cff;
+      --danger: #e55353;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, input, textarea, select {
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 12px; font-size: 0.94rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { border-color: var(--danger); color: #ff9c9c; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+    textarea { width: 100%; min-height: 70px; resize: vertical; }
+    .bookmark {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 14px; border: 1px solid var(--border); border-radius: 10px;
+      background: #13161c; margin-bottom: 10px;
+    }
+    .bookmark-top { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+    .bookmark a { color: #a996ff; text-decoration: none; font-weight: 600; word-break: break-all; }
+    .bookmark a:hover { text-decoration: underline; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 0.8rem; padding: 2px 8px; border-radius: 999px;
+      background: #212634; color: #cbd2e1; cursor: pointer; border: 1px solid transparent;
+    }
+    .tag.active { border-color: var(--accent); color: #fff; }
+    .badge {
+      font-size: 0.75rem; padding: 2px 7px; border-radius: 6px;
+      background: #242938; color: var(--muted);
+    }
+    .status { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>NIP-B0 Bookmarks</h1>
+        <div class="muted" id="pubkeyLabel">Non connesso (NIP-07)</div>
+      </div>
+      <div class="row">
+        <button id="connectBtn" class="primary">Connetti NIP-07</button>
+        <button id="refreshBtn" disabled>I miei bookmark</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <input id="relaysInput" style="flex:1; min-width:260px"
+          value="wss://relay.damus.io, wss://nos.lol, wss://relay.nostr.mom, wss://offchain.pub"
+          placeholder="Relay separati da virgola" />
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <input id="urlSearchInput" type="text" style="flex:1; min-width:240px"
+          placeholder="Incolla un URL per cercare nel d-tag (es. https://esempio.com/post)..." />
+        <select id="scopeSelect">
+          <option value="all">Tutti (senza authors)</option>
+          <option value="mine">Solo me</option>
+          <option value="follows">Seguiti (kind 3)</option>
+        </select>
+        <button type="button" id="searchUrlBtn" class="primary">Cerca URL</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <form id="bookmarkForm">
+        <div class="grid">
+          <input id="urlInput" type="url" required placeholder="https://esempio.com/articolo" />
+          <input id="titleInput" type="text" placeholder="Titolo" />
+          <input id="dInput" type="text" placeholder="d-tag (opzionale, default: URL normalizzato)" />
+          <input id="tagsInput" type="text" placeholder="Tag separati da virgola (es. nostr, dev)" />
+        </div>
+        <div style="margin-top:10px">
+          <textarea id="noteInput" placeholder="Nota o estratto (content)"></textarea>
+        </div>
+        <div class="row" style="margin-top:10px; justify-content: space-between;">
+          <div class="row">
+            <button type="submit" class="primary" id="saveBtn" disabled>Salva (kind 39701)</button>
+            <button type="button" id="resetBtn">Pulisci</button>
+          </div>
+          <span class="muted" id="editHint"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="row" style="margin-bottom:12px">
+        <input id="filterInput" style="flex:1" placeholder="Filtra risultati per titolo, URL, autore o nota..." />
+        <button type="button" id="clearFilterBtn">Reset filtri</button>
+      </div>
+      <div id="tagsBar" class="tags" style="margin-bottom:12px"></div>
+      <div id="list"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { SimplePool, nip19 } from "https://esm.sh/nostr-tools@2.10.4";
+
+    const KIND_CONTACTS = 3;
+    const KIND_DELETE = 5;
+    const KIND_BOOKMARK = 39701;
+    const CHUNK_SIZE = 250;
+
+    const pool = new SimplePool();
+    let pubkey = null;
+    let followsCache = null;
+    let results = new Map(); // "kind:pubkey:d" -> event
+    let activeTag = null;
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg) => { $("status").textContent = msg; };
+
+    function getRelays() {
+      return $("relaysInput").value
+        .split(",")
+        .map((r) => r.trim())
+        .filter((r) => r.startsWith("wss://") || r.startsWith("ws://"));
+    }
+
+    function normalizeUrlForD(rawUrl) {
+      try {
+        const u = new URL(rawUrl.trim());
+        const path = u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "");
+        return `${u.host.toLowerCase()}${path}${u.search}`;
+      } catch {
+        return rawUrl.trim();
+      }
+    }
+
+    function dTagCandidates(rawUrl) {
+      const trimmed = rawUrl.trim();
+      const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      const set = new Set([trimmed]);
+
+      try {
+        const u = new URL(withScheme);
+        const host = u.host.toLowerCase();
+        const hostNoWww = host.replace(/^www\./, "");
+        const path = u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "");
+        const base = `${host}${path}${u.search}`;
+        const baseNoWww = `${hostNoWww}${path}${u.search}`;
+
+        for (const b of [base, baseNoWww]) {
+          set.add(b);
+          set.add(`${b}/`);
+          set.add(`https://${b}`);
+          set.add(`http://${b}`);
+          set.add(`https://${b}/`);
+          set.add(`http://${b}/`);
+        }
+      } catch {
+        const stripped = trimmed.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+        set.add(stripped);
+        set.add(`https://${stripped}`);
+        set.add(`http://${stripped}`);
+      }
+
+      return [...set];
+    }
+
+    function getTagValue(ev, name) {
+      return ev.tags.find((x) => x[0] === name)?.[1] ?? "";
+    }
+
+    function getTags(ev, name) {
+      return ev.tags.filter((x) => x[0] === name).map((x) => x[1]);
+    }
+
+    function bookmarkUrl(ev) {
+      const d = getTagValue(ev, "d");
+      if (d.startsWith("http://") || d.startsWith("https://")) return d;
+      return `https://${d}`;
+    }
+
+    function shortNpub(pk) {
+      try {
+        const npub = nip19.npubEncode(pk);
+        return `${npub.slice(0, 12)}…${npub.slice(-6)}`;
+      } catch {
+        return `${pk.slice(0, 8)}…`;
+      }
+    }
+
+    function deduplicateAndStore(events, { replace = false } = {}) {
+      if (replace) results.clear();
+      for (const ev of events) {
+        const d = getTagValue(ev, "d");
+        if (!d) continue;
+        const key = `${ev.kind}:${ev.pubkey}:${d}`;
+        const prev = results.get(key);
+        if (!prev || ev.created_at > prev.created_at) {
+          results.set(key, ev);
+        }
+      }
+    }
+
+    function chunkArray(arr, size) {
+      const chunks = [];
+      for (let i = 0; i < arr.length; i += size) chunks.push(arr.slice(i, i + size));
+      return chunks;
+    }
+
+    const MAX_FOLLOWS = 256;
+
+    async function fetchFollows(relays, authorPubkey) {
+      if (followsCache) return followsCache;
+      const events = await pool.querySync(relays, {
+        kinds: [KIND_CONTACTS],
+        authors: [authorPubkey],
+        limit: 5,
+      });
+      const latest = events.sort((a, b) => b.created_at - a.created_at)[0];
+      const unique = latest
+        ? [...new Set(latest.tags.filter((t) => t[0] === "p" && t[1]).map((t) => t[1]))]
+        : [];
+      const list = unique.slice(0, MAX_FOLLOWS);
+      followsCache = list;
+      return list;
+    }
+
+    async function connectNip07() {
+      if (!window.nostr?.getPublicKey || !window.nostr?.signEvent) {
+        alert("Estensione NIP-07 non rilevata (es. Sidecar, nos2x).");
+        return;
+      }
+      pubkey = await window.nostr.getPublicKey();
+      followsCache = null;
+      $("pubkeyLabel").textContent = `Connesso: ${shortNpub(pubkey)}`;
+      $("refreshBtn").disabled = false;
+      $("saveBtn").disabled = false;
+      await fetchMyBookmarks();
+    }
+
+    async function fetchMyBookmarks() {
+      if (!pubkey) return;
+      const relays = getRelays();
+      if (!relays.length) return setStatus("Inserisci almeno un relay valido.");
+
+      setStatus("Caricamento dei tuoi bookmark kind 39701...");
+      const events = await pool.querySync(relays, {
+        kinds: [KIND_BOOKMARK],
+        authors: [pubkey],
+      });
+      deduplicateAndStore(events, { replace: true });
+      render();
+      setStatus(`Caricati ${results.size} bookmark personali.`);
+    }
+
+    async function searchByUrl() {
+      const rawUrl = $("urlSearchInput").value.trim();
+      if (!rawUrl) return setStatus("Incolla un URL da cercare.");
+      const relays = getRelays();
+      if (!relays.length) return setStatus("Inserisci almeno un relay valido.");
+
+      const scope = $("scopeSelect").value;
+      const candidates = dTagCandidates(rawUrl);
+      const baseFilter = { kinds: [KIND_BOOKMARK], "#d": candidates };
+
+      let allEvents = [];
+      if (scope === "mine") {
+        if (!pubkey) return setStatus("Connetti NIP-07 per cercare tra i tuoi bookmark.");
+        setStatus("Ricerca URL tra i tuoi bookmark...");
+        allEvents = await pool.querySync(relays, { ...baseFilter, authors: [pubkey] });
+      } else if (scope === "follows") {
+        if (!pubkey) return setStatus("Connetti NIP-07 per cercare tra i seguiti.");
+        setStatus("Recupero lista seguiti (kind 3)...");
+        const follows = await fetchFollows(relays, pubkey);
+        if (!follows.length) return setStatus("Nessun seguito trovato su kind 3.");
+
+        const chunks = chunkArray(follows, CHUNK_SIZE);
+        setStatus(`Ricerca URL su ${follows.length} seguiti (${chunks.length} blocchi)...`);
+        const batches = await Promise.all(
+          chunks.map((authors) => pool.querySync(relays, { ...baseFilter, authors }))
+        );
+        allEvents = batches.flat();
+      } else {
+        setStatus("Ricerca URL su tutti gli autori (senza authors)...");
+        allEvents = await pool.querySync(relays, baseFilter);
+      }
+
+      deduplicateAndStore(allEvents, { replace: true });
+      render();
+      setStatus(`Trovati ${results.size} eventi kind 39701 per "${rawUrl}" (scope: ${scope}).`);
+    }
+
+    async function publishEvent(unsignedEvent) {
+      const relays = getRelays();
+      const signed = await window.nostr.signEvent(unsignedEvent);
+      await Promise.allSettled(pool.publish(relays, signed));
+      return signed;
+    }
+
+    $("bookmarkForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!pubkey) return;
+
+      const rawUrl = $("urlInput").value.trim();
+      const title = $("titleInput").value.trim() || rawUrl;
+      const d = $("dInput").value.trim() || normalizeUrlForD(rawUrl);
+      const tags = $("tagsInput").value
+        .split(",")
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
+      const content = $("noteInput").value.trim();
+      const now = Math.floor(Date.now() / 1000);
+
+      const signed = await publishEvent({
+        kind: KIND_BOOKMARK,
+        created_at: now,
+        tags: [
+          ["d", d],
+          ["title", title],
+          ["published_at", String(now)],
+          ...tags.map((t) => ["t", t]),
+        ],
+        content,
+      });
+
+      results.set(`${KIND_BOOKMARK}:${pubkey}:${d}`, signed);
+      $("editHint").textContent = "";
+      render();
+      setStatus(`Salvato "${title}" (d: ${d}).`);
+    });
+
+    async function deleteBookmark(ev) {
+      if (!pubkey || ev.pubkey !== pubkey) return;
+      const d = getTagValue(ev, "d");
+      const now = Math.floor(Date.now() / 1000);
+      const addr = `${KIND_BOOKMARK}:${pubkey}:${d}`;
+
+      await publishEvent({
+        kind: KIND_DELETE,
+        created_at: now,
+        tags: [
+          ["a", addr],
+          ["k", String(KIND_BOOKMARK)],
+        ],
+        content: "Eliminato da NIP-B0 client",
+      });
+
+      results.delete(addr);
+      render();
+      setStatus(`Eliminato ${addr}.`);
+    }
+
+    function fillForm(ev) {
+      const d = getTagValue(ev, "d");
+      $("urlInput").value = bookmarkUrl(ev);
+      $("titleInput").value = getTagValue(ev, "title");
+      $("dInput").value = d;
+      $("tagsInput").value = getTags(ev, "t").join(", ");
+      $("noteInput").value = ev.content || "";
+      $("editHint").textContent = `Modifica di d="${d}"`;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function render() {
+      const q = $("filterInput").value.trim().toLowerCase();
+      const all = Array.from(results.values()).sort((a, b) => b.created_at - a.created_at);
+
+      const tagCounts = new Map();
+      for (const ev of all) {
+        for (const t of getTags(ev, "t")) {
+          tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+        }
+      }
+
+      const tagsBar = $("tagsBar");
+      tagsBar.innerHTML = "";
+      for (const [t, count] of [...tagCounts.entries()].sort((a, b) => b[1] - a[1])) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tag ${activeTag === t ? "active" : ""}`;
+        btn.textContent = `#${t} (${count})`;
+        btn.onclick = () => {
+          activeTag = activeTag === t ? null : t;
+          render();
+        };
+        tagsBar.appendChild(btn);
+      }
+
+      const filtered = all.filter((ev) => {
+        const tags = getTags(ev, "t");
+        if (activeTag && !tags.includes(activeTag)) return false;
+        if (!q) return true;
+        const hay = `${getTagValue(ev, "title")} ${getTagValue(ev, "d")} ${ev.pubkey} ${ev.content} ${tags.join(" ")}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      const list = $("list");
+      list.innerHTML = "";
+      if (!filtered.length) {
+        list.innerHTML = `<div class="muted">Nessun bookmark trovato.</div>`;
+        return;
+      }
+
+      for (const ev of filtered) {
+        const title = getTagValue(ev, "title") || getTagValue(ev, "d");
+        const href = bookmarkUrl(ev);
+        const tags = getTags(ev, "t");
+        const isMine = pubkey && ev.pubkey === pubkey;
+
+        const item = document.createElement("div");
+        item.className = "bookmark";
+
+        const top = document.createElement("div");
+        top.className = "bookmark-top";
+
+        const left = document.createElement("div");
+        const a = document.createElement("a");
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = title;
+
+        const sub = document.createElement("div");
+        sub.className = "row";
+        sub.style.marginTop = "4px";
+        const urlSpan = document.createElement("span");
+        urlSpan.className = "muted";
+        urlSpan.textContent = href;
+        const authorBadge = document.createElement("span");
+        authorBadge.className = "badge";
+        authorBadge.textContent = isMine ? "Tu" : shortNpub(ev.pubkey);
+        sub.append(urlSpan, authorBadge);
+
+        left.append(a, sub);
+
+        const actions = document.createElement("div");
+        actions.className = "row";
+
+        if (isMine) {
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.textContent = "Modifica";
+          editBtn.onclick = () => fillForm(ev);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "danger";
+          delBtn.textContent = "Elimina";
+          delBtn.onclick = () => deleteBookmark(ev);
+
+          actions.append(editBtn, delBtn);
+        }
+
+        top.append(left, actions);
+        item.append(top);
+
+        if (ev.content) {
+          const note = document.createElement("div");
+          note.textContent = ev.content;
+          item.append(note);
+        }
+
+        if (tags.length) {
+          const tagRow = document.createElement("div");
+          tagRow.className = "tags";
+          for (const t of tags) {
+            const chip = document.createElement("span");
+            chip.className = `tag ${activeTag === t ? "active" : ""}`;
+            chip.textContent = `#${t}`;
+            chip.onclick = () => {
+              activeTag = activeTag === t ? null : t;
+              render();
+            };
+            tagRow.append(chip);
+          }
+          item.append(tagRow);
+        }
+
+        list.append(item);
+      }
+    }
+
+    $("connectBtn").onclick = connectNip07;
+    $("refreshBtn").onclick = fetchMyBookmarks;
+    $("searchUrlBtn").onclick = searchByUrl;
+    $("urlSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); searchByUrl(); }
+    });
+    $("filterInput").oninput = render;
+    $("clearFilterBtn").onclick = () => {
+      activeTag = null;
+      $("filterInput").value = "";
+      render();
+    };
+    $("resetBtn").onclick = () => {
+      $("bookmarkForm").reset();
+      $("editHint").textContent = "";
+    };
+  </script>
+</body>
+</html>
