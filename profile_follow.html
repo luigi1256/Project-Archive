@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Follow Manager — kind 3 (NIP-07)</title>
+  <title>Follow Manager</title>
   <style>
     :root {
       --bg: #0e1015;
@@ -32,7 +32,7 @@
     h1 { font-size: 1.25rem; margin: 0; }
     .muted { color: var(--muted); font-size: 0.88rem; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    input, button {
+    input, select, button {
       background: var(--panel); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px;
       padding: 9px 12px; font-size: 0.94rem;
@@ -44,6 +44,7 @@
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 16px; padding: 18px; margin-bottom: 14px;
     }
+    .field-label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .tag {
       font-size: 0.82rem; padding: 4px 10px; border-radius: 999px;
@@ -57,20 +58,48 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>Follow Manager (kind 3)</h1>
+        <h1>Follow Manager</h1>
         <div class="muted" id="userLabel">Non connesso (NIP-07)</div>
       </div>
       <div class="row">
         <button id="connectBtn" class="primary">Connetti NIP-07</button>
-        <button id="reloadBtn" disabled>Ricarica kind 3</button>
+        <button id="reloadBtn" disabled>Ricarica 3 &amp; 10002</button>
       </div>
     </header>
 
     <section class="card">
-      <input id="relaysInput" style="width:100%"
-        value="wss://relay.damus.io, wss://nos.lol, wss://offchain.pub"
-        placeholder="Relay separati da virgola" />
+      <div style="margin-bottom: 10px;">
+        <label class="field-label" for="relaysInput">Relay bootstrap (lettura iniziale e scrittura)</label>
+        <input id="relaysInput" style="width:100%"
+          value="wss://relay.damus.io, wss://nos.lol, wss://offchain.pub"
+          placeholder="Relay bootstrap separati da virgola" />
+      </div>
+      <div>
+        <label class="field-label" for="indexerRelaysInput">Relay indexer / discovery (solo lettura / fallback)</label>
+        <input id="indexerRelaysInput" style="width:100%"
+          value="wss://purplepag.es, wss://indexer.coracle.social"
+          placeholder="Relay indexer separati da virgola" />
+      </div>
+      <div class="muted" style="margin-top:8px" id="relaySummary">Relay target per kind 3: nessuno</div>
       <div class="status" id="status"></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <strong>Relay list (kind 10002 / NIP-65)</strong>
+        <button type="button" id="publishRelaysBtn" disabled>Pubblica kind 10002</button>
+      </div>
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="relayUrlInput" type="text" style="flex:1; min-width:220px"
+          placeholder="wss://relay.esempio.com" />
+        <select id="relayModeSelect">
+          <option value="both">read + write</option>
+          <option value="write">solo write</option>
+          <option value="read">solo read</option>
+        </select>
+        <button type="button" id="addRelayBtn" disabled>Aggiungi relay</button>
+      </div>
+      <div id="relayList" class="tags"></div>
     </section>
 
     <section class="card">
@@ -104,22 +133,55 @@
     import { SimplePool, nip19 } from "https://esm.sh/nostr-tools@2.10.4";
 
     const KIND_CONTACTS = 3;
+    const KIND_RELAY_LIST = 10002;
     const MAX_FOLLOWS = 256;
 
     const pool = new SimplePool();
     let pubkey = null;
     let contactEvent = null;
-    let followEntries = []; // [{ pubkey, relay, petname }]
+    let relayListEvent = null;
+    let followEntries = []; // { pubkey, petname }
+    let relayEntries = []; // { url, read, write }
     let pendingFilePubkeys = [];
 
     const $ = (id) => document.getElementById(id);
     const setStatus = (msg) => { $("status").textContent = msg; };
 
-    function getRelays() {
-      return $("relaysInput").value
-        .split(",")
-        .map((r) => r.trim())
-        .filter((r) => r.startsWith("wss://") || r.startsWith("ws://"));
+    function normalizeRelayUrl(raw) {
+      const u = raw.trim().replace(/\/+$/, "");
+      if (!u.startsWith("wss://") && !u.startsWith("ws://")) return null;
+      return u;
+    }
+
+    function parseRelayInput(elementId) {
+      return [...new Set(
+        $(elementId).value
+          .split(",")
+          .map(normalizeRelayUrl)
+          .filter(Boolean)
+      )];
+    }
+
+    function getBootstrapRelays() {
+      return parseRelayInput("relaysInput");
+    }
+
+    function getIndexerRelays() {
+      return parseRelayInput("indexerRelaysInput");
+    }
+
+    function getReadRelays() {
+      const from10002 = relayEntries
+        .filter((r) => r.read || (!r.read && !r.write))
+        .map((r) => r.url);
+      return [...new Set([...getBootstrapRelays(), ...from10002])];
+    }
+
+    function getPublishRelaysForKind3() {
+      const writeFrom10002 = relayEntries
+        .filter((r) => r.write || (!r.read && !r.write))
+        .map((r) => r.url);
+      return [...new Set([...getBootstrapRelays(), ...writeFrom10002])];
     }
 
     function shortNpub(pk) {
@@ -160,15 +222,63 @@
       return [...found];
     }
 
+    function parseRelayListEvent(ev) {
+      if (!ev) return [];
+      const map = new Map();
+      for (const t of ev.tags || []) {
+        if (t[0] !== "r" || !t[1]) continue;
+        const url = normalizeRelayUrl(t[1]);
+        if (!url) continue;
+        const marker = (t[2] || "").toLowerCase();
+        const prev = map.get(url) || { url, read: false, write: false };
+        if (marker === "read") prev.read = true;
+        else if (marker === "write") prev.write = true;
+        else { prev.read = true; prev.write = true; }
+        map.set(url, prev);
+      }
+      return [...map.values()];
+    }
+
+    function buildRelayTags(entries) {
+      return entries.map((r) => {
+        if (r.read && r.write) return ["r", r.url];
+        if (r.write) return ["r", r.url, "write"];
+        return ["r", r.url, "read"];
+      });
+    }
+
     function render() {
       const enabled = Boolean(pubkey);
       $("reloadBtn").disabled = !enabled;
       $("addBtn").disabled = !enabled;
+      $("addRelayBtn").disabled = !enabled;
+      $("publishRelaysBtn").disabled = !enabled || relayEntries.length === 0;
       $("importBtn").disabled = !enabled || pendingFilePubkeys.length === 0;
       $("publishBtn").disabled = !enabled;
       $("exportTxtBtn").disabled = followEntries.length === 0;
       $("exportJsonBtn").disabled = followEntries.length === 0;
       $("countLabel").textContent = `${followEntries.length} / ${MAX_FOLLOWS}`;
+
+      const pubRelays = getPublishRelaysForKind3();
+      const indexers = getIndexerRelays();
+      $("relaySummary").textContent =
+        `Relay target per kind 3 (${pubRelays.length}): ${pubRelays.join(", ") || "nessuno"}` +
+        ` · Indexer fallback (${indexers.length}): ${indexers.join(", ") || "nessuno"}`;
+
+      const rList = $("relayList");
+      rList.innerHTML = "";
+      for (const r of relayEntries) {
+        const mode = r.read && r.write ? "r/w" : r.write ? "write" : "read";
+        const chip = document.createElement("span");
+        chip.className = "tag";
+        chip.title = "Clicca per rimuovere relay dalla bozza 10002";
+        chip.textContent = `${r.url} [${mode}] ×`;
+        chip.onclick = () => {
+          relayEntries = relayEntries.filter((x) => x.url !== r.url);
+          render();
+        };
+        rList.appendChild(chip);
+      }
 
       const list = $("followList");
       list.innerHTML = "";
@@ -197,7 +307,7 @@
           skippedCap++;
           continue;
         }
-        followEntries.push({ pubkey: pk, relay: "", petname: defaultPetname });
+        followEntries.push({ pubkey: pk, petname: defaultPetname });
         existing.add(pk);
         added++;
       }
@@ -205,22 +315,47 @@
       return { added, skippedCap };
     }
 
-    async function loadContacts() {
-      if (!pubkey) return;
-      const relays = getRelays();
-      setStatus("Caricamento kind 3...");
+    async function queryLatestEvent(relays, kind, author) {
+      if (!relays.length) return null;
       const events = await pool.querySync(relays, {
-        kinds: [KIND_CONTACTS],
-        authors: [pubkey],
+        kinds: [kind],
+        authors: [author],
         limit: 5,
       });
-      contactEvent = events.sort((a, b) => b.created_at - a.created_at)[0] || null;
+      return events.sort((a, b) => b.created_at - a.created_at)[0] || null;
+    }
+
+    async function loadContactsAndRelays() {
+      if (!pubkey) return;
+      const bootstrap = getBootstrapRelays();
+      const indexers = getIndexerRelays();
+      setStatus("Caricamento kind 10002 (indexer con fallback bootstrap)...");
+      relayListEvent = await queryLatestEvent(indexers, KIND_RELAY_LIST, pubkey);
+      let relaySource = relayListEvent ? "indexer" : null;
+
+      if (!relayListEvent && bootstrap.length) {
+        relayListEvent = await queryLatestEvent(bootstrap, KIND_RELAY_LIST, pubkey);
+        if (relayListEvent) relaySource = "bootstrap";
+      }
+
+      relayEntries = parseRelayListEvent(relayListEvent);
+
+      
+      setStatus("Caricamento kind 3...");
+      const readRelays = getReadRelays();
+      contactEvent = await queryLatestEvent(readRelays, KIND_CONTACTS, pubkey);
+      let contactSource = contactEvent ? "read/bootstrap" : null;
+
+      if (!contactEvent && indexers.length) {
+        contactEvent = await queryLatestEvent(indexers, KIND_CONTACTS, pubkey);
+        if (contactEvent) contactSource = "indexer fallback";
+      }
+
       const entries = contactEvent
         ? contactEvent.tags
             .filter((t) => t[0] === "p" && t[1])
             .map((t) => ({
               pubkey: t[1].toLowerCase(),
-              relay: t[2] || "",
               petname: t[3] || "",
             }))
         : [];
@@ -228,8 +363,12 @@
       followEntries = entries
         .filter((e) => (seen.has(e.pubkey) ? false : (seen.add(e.pubkey), true)))
         .slice(0, MAX_FOLLOWS);
+
       render();
-      setStatus(`Caricati ${followEntries.length} follow (max ${MAX_FOLLOWS}).`);
+      setStatus(
+        `Caricati ${followEntries.length} follow (${contactSource || "nessun kind 3"}) ` +
+        `e ${relayEntries.length} relay (${relaySource || "nessun kind 10002"}).`
+      );
     }
 
     function downloadFile(filename, content, mime) {
@@ -248,10 +387,43 @@
       }
       pubkey = await window.nostr.getPublicKey();
       $("userLabel").textContent = `Connesso: ${shortNpub(pubkey)}`;
-      await loadContacts();
+      await loadContactsAndRelays();
     };
 
-    $("reloadBtn").onclick = loadContacts;
+    $("reloadBtn").onclick = loadContactsAndRelays;
+    $("relaysInput").oninput = render;
+    $("indexerRelaysInput").oninput = render;
+
+    $("addRelayBtn").onclick = () => {
+      const url = normalizeRelayUrl($("relayUrlInput").value);
+      if (!url) return setStatus("URL relay non valido (usa wss://...).");
+      const mode = $("relayModeSelect").value;
+      const read = mode === "both" || mode === "read";
+      const write = mode === "both" || mode === "write";
+      relayEntries = [...relayEntries.filter((r) => r.url !== url), { url, read, write }];
+      $("relayUrlInput").value = "";
+      render();
+      setStatus(`Relay ${url} aggiunto alla bozza kind 10002.`);
+    };
+
+    $("publishRelaysBtn").onclick = async () => {
+      if (!pubkey) return;
+      const targetRelays = getPublishRelaysForKind3();
+      const otherTags = (relayListEvent?.tags || []).filter((t) => t[0] !== "r");
+      const rTags = buildRelayTags(relayEntries);
+      const now = Math.floor(Date.now() / 1000);
+      setStatus("Firma e pubblicazione kind 10002...");
+      const signed = await window.nostr.signEvent({
+        kind: KIND_RELAY_LIST,
+        created_at: now,
+        tags: [...otherTags, ...rTags],
+        content: relayListEvent?.content ?? "",
+      });
+      const results = await Promise.allSettled(pool.publish(targetRelays, signed));
+      const ok = results.filter((r) => r.status === "fulfilled").length;
+      relayListEvent = signed;
+      setStatus(`Pubblicato kind 10002 su ${ok}/${targetRelays.length} relay.`);
+    };
 
     $("addBtn").onclick = () => {
       const pk = decodePubkey($("npubInput").value);
@@ -282,14 +454,11 @@
 
     $("publishBtn").onclick = async () => {
       if (!pubkey) return;
-      const relays = getRelays();
+      const targetRelays = getPublishRelaysForKind3();
       const otherTags = (contactEvent?.tags || []).filter((t) => t[0] !== "p");
-      const pTags = followEntries.slice(0, MAX_FOLLOWS).map((e) => {
-        const tag = ["p", e.pubkey];
-        if (e.relay || e.petname) tag.push(e.relay || "");
-        if (e.petname) tag.push(e.petname);
-        return tag;
-      });
+      const pTags = followEntries.slice(0, MAX_FOLLOWS).map((e) => (
+        e.petname ? ["p", e.pubkey, "", e.petname] : ["p", e.pubkey]
+      ));
       const now = Math.floor(Date.now() / 1000);
       setStatus("Firma e pubblicazione kind 3...");
       const signed = await window.nostr.signEvent({
@@ -298,9 +467,10 @@
         tags: [...otherTags, ...pTags],
         content: contactEvent?.content ?? "",
       });
-      await Promise.allSettled(pool.publish(relays, signed));
+      const results = await Promise.allSettled(pool.publish(targetRelays, signed));
+      const ok = results.filter((r) => r.status === "fulfilled").length;
       contactEvent = signed;
-      setStatus(`Pubblicato kind 3 con ${pTags.length} follow.`);
+      setStatus(`Pubblicato kind 3 con ${pTags.length} follow su ${ok}/${targetRelays.length} relay.`);
     };
 
     $("exportTxtBtn").onclick = () => {
@@ -312,7 +482,6 @@
       const payload = followEntries.map((e) => ({
         npub: nip19.npubEncode(e.pubkey),
         pubkey: e.pubkey,
-        relay: e.relay,
         petname: e.petname,
       }));
       downloadFile("follows-kind3.json", JSON.stringify(payload, null, 2), "application/json");
