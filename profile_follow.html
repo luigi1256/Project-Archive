@@ -143,6 +143,8 @@
     let followEntries = []; // { pubkey, petname }
     let relayEntries = []; // { url, read, write }
     let pendingFilePubkeys = [];
+    let pendingUrlPubkey = null;
+    let pendingUrlPetname = "";
 
     const $ = (id) => document.getElementById(id);
     const setStatus = (msg) => { $("status").textContent = msg; };
@@ -208,6 +210,49 @@
         }
       }
       return null;
+    }
+
+    function readUrlNpubParam() {
+      const params = new URLSearchParams(window.location.search);
+      const rawNpub = params.get("npub");
+      if (!rawNpub) return { pk: null, raw: "", petname: "" };
+      const petname = (params.get("name") || params.get("petname") || "").trim();
+      return { pk: decodePubkey(rawNpub), raw: rawNpub.trim(), petname };
+    }
+
+    function syncUrlNpubState() {
+      const { pk, raw, petname } = readUrlNpubParam();
+      if (!raw) return;
+      if (!pk) {
+        setStatus("Parametro ?npub= nell'URL non valido.");
+        return;
+      }
+      pendingUrlPubkey = pk;
+      pendingUrlPetname = petname;
+      if (!$("npubInput").value) $("npubInput").value = raw;
+      if (petname && !$("petnameInput").value) $("petnameInput").value = petname;
+      if (pubkey) {
+        applyPendingUrlPubkey();
+      } else {
+        setStatus(`Trovato ${shortNpub(pk)} nell'URL: connetti NIP-07 per aggiungerlo alla lista.`);
+      }
+    }
+
+    function applyPendingUrlPubkey() {
+      if (!pendingUrlPubkey || !pubkey) return;
+      const pk = pendingUrlPubkey;
+      const petname = pendingUrlPetname;
+      pendingUrlPubkey = null;
+      pendingUrlPetname = "";
+
+      const { added, skippedCap } = mergePubkeys([pk], petname);
+      if (skippedCap) {
+        setStatus(`Limite ${MAX_FOLLOWS} follow raggiunto: ${shortNpub(pk)} non aggiunto.`);
+      } else if (added) {
+        setStatus(`Aggiunto ${shortNpub(pk)} da ?npub= alla bozza (ricorda di pubblicare kind 3).`);
+      } else {
+        setStatus(`${shortNpub(pk)} (da ?npub=) è già presente nella lista.`);
+      }
     }
 
     function extractPubkeysFromText(text) {
@@ -340,7 +385,6 @@
 
       relayEntries = parseRelayListEvent(relayListEvent);
 
-      
       setStatus("Caricamento kind 3...");
       const readRelays = getReadRelays();
       contactEvent = await queryLatestEvent(readRelays, KIND_CONTACTS, pubkey);
@@ -369,6 +413,7 @@
         `Caricati ${followEntries.length} follow (${contactSource || "nessun kind 3"}) ` +
         `e ${relayEntries.length} relay (${relaySource || "nessun kind 10002"}).`
       );
+      applyPendingUrlPubkey();
     }
 
     function downloadFile(filename, content, mime) {
@@ -487,7 +532,10 @@
       downloadFile("follows-kind3.json", JSON.stringify(payload, null, 2), "application/json");
     };
 
+    window.addEventListener("popstate", syncUrlNpubState);
+
     render();
+    syncUrlNpubState();
   </script>
 </body>
 </html>
